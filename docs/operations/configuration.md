@@ -4,6 +4,8 @@ verified: 1bf6f21
 sources:
   - package.json
   - vite.config.ts
+  - vitest.config.ts
+  - playwright.config.ts
   - tsconfig.json
   - electron-builder.yml
   - desktop/main.cjs
@@ -25,7 +27,8 @@ The game is a static Vite bundle with no server and no runtime environment varia
 
 **Sources of truth (read these if this doc and the code disagree):**
 - `package.json`: every npm script, and the Electron entry (`main`).
-- `vite.config.ts`: the bundle's base path, build target, sourcemaps and the Vitest include globs.
+- `vite.config.ts`: the bundle's base path, build target and sourcemaps.
+- `vitest.config.ts`: the Vitest projects (`unit`, `integration`), their include globs and the test safety guard. `playwright.config.ts`: the e2e layer and its preview server.
 - `tsconfig.json`: compiler strictness and the folders type-checked.
 - `desktop/main.cjs`: the desktop shell's origin, window and webPreferences.
 - `electron-builder.yml`: the Windows package for the Steam depot.
@@ -35,7 +38,7 @@ The game is a static Vite bundle with no server and no runtime environment varia
 
 ## Environment model
 
-There is one target and no per-environment config. Vite's mode is the only switch inside the bundle: `vite` (dev server) runs in development mode, where `import.meta.env.DEV` is true; `vite build` runs in production mode, where it is false; Vitest runs the same `vite.config.ts` in its own test mode. The web and desktop builds ship the same `dist/`. The itch channel is chosen at upload time and never reaches the bundle; the only per-release data the game reads is `dist/build.json`, which CI writes after the build.
+There is one target and no per-environment config. Vite's mode is the only switch inside the bundle: `vite` (dev server) runs in development mode, where `import.meta.env.DEV` is true; `vite build` runs in production mode, where it is false; Vitest runs `vitest.config.ts`, which merges `vite.config.ts`, in its own test mode; the Playwright e2e layer drives a production build. The web and desktop builds ship the same `dist/`. The itch channel is chosen at upload time and never reaches the bundle; the only per-release data the game reads is `dist/build.json`, which CI writes after the build.
 
 | Concern | How environment is determined | File |
 |---|---|---|
@@ -65,7 +68,11 @@ There is one target and no per-environment config. Vite's mode is the only switc
 |---|---|---|---|---|---|
 | `base` | Relative asset paths, so the build runs from an itch subfolder and from `app://tide` | hardcoded | `'./'` | yes | `vite.config.ts` |
 | `build.target` / `build.sourcemap` | Output syntax level; no sourcemaps in `dist/` | hardcoded | `es2022` / `false` | no | `vite.config.ts` |
-| `test.include` | Test globs: `src/**/*.test.ts`, `sim/**/*.test.ts`, `test/**/*.test.ts` | hardcoded | as listed | no | `vite.config.ts` |
+| `test.include` (Vite config) | Still lists `src/**/*.test.ts`, `sim/**/*.test.ts`, `test/**/*.test.ts`, but Vitest no longer reads it: `vitest.config.ts` merges `vite.config.ts` without its `test` block | hardcoded | as listed | no | `vite.config.ts` |
+| `test.projects` | `unit`: `src/**/*.test.ts`, `sim/**/*.test.ts`, `test/unit/**/*.test.ts`. `integration`: `test/integration/**/*.test.ts` | hardcoded | as listed | no | `vitest.config.ts` |
+| `test.globalSetup` / `test.setupFiles` | The safety guard: `test/setup/globalSetup.ts` checks the production `base` once per run; `test/setup/guard.ts` checks asset bases and storage in every worker and wraps `fetch` | hardcoded | as listed | yes (a failed check aborts the run) | `vitest.config.ts` |
+| Playwright `testDir`, `webServer`, `use.baseURL`, `globalSetup` | Runs `test/e2e/**/*.spec.ts` in one Chromium project, one worker, no retries; the server runs `npm run build` then `vite preview` with `--strictPort`; `test/setup/e2eGlobalSetup.ts` rejects any non-loopback server or base URL | hardcoded | `http://127.0.0.1:4318/` | yes for `test:e2e` | `playwright.config.ts` |
+| Playwright `forbidOnly` | Fails the run on a `test.only` when `CI` is set | env (`CI`) | off locally | no | `playwright.config.ts` |
 | `compilerOptions` | Strict mode plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noEmit`; types `vite/client` and `node`; includes `src`, `sim`, `test` | hardcoded | as listed | yes (lint and build run `tsc --noEmit`) | `tsconfig.json` |
 | `ORIGIN` / `DIST` | The desktop origin `app://tide` and the folder it serves (`dist/` beside `desktop/`) | hardcoded | as listed | yes | `desktop/main.cjs::ORIGIN`, `desktop/main.cjs::DIST` |
 | `userData` path | Where Electron keeps localStorage (the save): `<appData>/tide-of-orcs`, pinned so a product rename never orphans a save | hardcoded | as listed | yes | `desktop/main.cjs` |
@@ -125,11 +132,11 @@ No auth, account, admin, API, CORS or rate-limit library is installed: the game 
 
 ## Security settings: test versus deployed
 
-Test settings: `vite.config.ts` (its `test` block; there is no separate Vitest config and no `environment` key). Deployed settings: the same `vite.config.ts` under `vite build` (production mode) for itch, plus `desktop/main.cjs` and `electron-builder.yml` for Steam, selected by the npm script and the release workflow.
+Test settings: `vitest.config.ts` for the unit and integration projects (no `environment` key, so they run in Node) and `playwright.config.ts` for e2e, which loads the production `vite build` output from `vite preview` in Chromium. Deployed settings: the same `vite.config.ts` under `vite build` (production mode) for itch, plus `desktop/main.cjs` and `electron-builder.yml` for Steam, selected by the npm script and the release workflow.
 
 | Setting | Test value | Deployed value | Differs | Effect on tests |
 |---|---|---|---|---|
-| Dev mode (`import.meta.env.DEV`) | Vitest's test mode; exact value unknown, package not installed | `false` | yes | No test loads `src/main.ts` or `src/ui/panel.ts::Panel`, so the gating of `window.__tide` and the run-log button is unproven |
+| Dev mode (`import.meta.env.DEV`) | Vitest's test mode; exact value unknown, not read from the package. e2e: `false` (production build) | `false` | yes under Vitest, no under e2e | No Vitest test loads `src/main.ts` or `src/ui/panel.ts::Panel`. The e2e smoke test (`test/e2e/smoke.spec.ts`) loads the production page but does not check `window.__tide` or the run-log button, so their gating is still unproven |
 | `import.meta.env.MODE` | Vitest's test mode | `production` | yes | `src/save/telemetry.test.ts` passes the build name explicitly, so the default argument is never exercised |
 | Electron webPreferences, navigation and window-open guards | not loaded (tests run in Node) | as in the table above | yes | No test runs `desktop/main.cjs`; the shell's guards (and F-030) are unproven by the suite |
 | Content-Security-Policy | none | none | no | n/a |
@@ -142,7 +149,11 @@ Test settings: `vite.config.ts` (its `test` block; there is no separate Vitest c
 | `dev` | `vite` | Dev server with hot reload |
 | `build` | `tsc --noEmit && vite build` | Type-check, then the production bundle in `dist/` |
 | `preview` | `vite preview` | Serve the built `dist/` locally |
-| `test` | `vitest run` | The test suite, headless |
+| `test` | `vitest run` | The unit and integration projects, headless; what CI and the pre-commit check run |
+| `test:unit` | `vitest run --project unit` | Unit project only |
+| `test:integration` | `vitest run --project integration` | Integration project only |
+| `test:e2e` | `playwright test` | Builds `dist/`, serves it on `127.0.0.1:4318` and runs the Chromium specs. Uses the Chromium already in the Playwright cache; no workflow runs it |
+| `test:all` | `npm run test:unit && npm run test:integration && npm run test:e2e` | All three layers, stopping at the first failure |
 | `lint` | `eslint src sim && tsc --noEmit` | Lint and type-check |
 | `balance` | `tsx sim/run.ts` | Headless balance run; writes `sim/out/<policy>-<date>.md` unless `--quiet` |
 | `arena` | `tsx sim/arena.ts` | Sim arena runs |
@@ -158,6 +169,7 @@ Before every commit, CLAUDE.md asks for `npm run lint && npm run test`.
 2. No config or secrets are needed. `BUTLER_API_KEY` exists only in GitHub Actions; releases go through `.github/workflows/itch.yml`, never from a local machine.
 3. `npm run dev` for the browser build. `npm run desktop` for the shell (needs the Electron binary).
 4. `npm run desktop:pack` only when preparing a Steam depot.
+5. `npm run test:e2e` needs a Chromium for `@playwright/test` 1.64.1 in the Playwright browser cache and port 4318 free (`--strictPort`).
 
 ## Gotchas for implementers
 
@@ -165,10 +177,12 @@ Before every commit, CLAUDE.md asks for `npm run lint && npm run test`.
 - **The desktop package isn't built in CI.** `release/` is made by hand with `npm run desktop:pack`, so nothing pins which commit a Steam depot came from.
 - **Renaming the product doesn't move the save.** `userData` is pinned to `tide-of-orcs` in `desktop/main.cjs`; keep it, or players lose their saves on Steam (CLAUDE.md rule 5).
 - **`base: './'` is load-bearing.** Both itch's subfolder hosting and `app://tide` need relative asset paths; every image loader prefixes `import.meta.env.BASE_URL`.
-- **`test/` is configured but absent.** `vite.config.ts` and `tsconfig.json` both include `test/`, which doesn't exist; ARCHITECTURE.md also lists it (F-005).
+- **Edit test globs in `vitest.config.ts`.** The `test.include` left in `vite.config.ts` is no longer read. ARCHITECTURE.md still calls `test/` empty (F-005).
+- **e2e is outside `npm run test` and CI.** Only `test:e2e` and `test:all` run Playwright, and its webServer always rebuilds `dist/` (`reuseExistingServer: false`).
 - **Automated browsers start muted.** `navigator.webdriver` forces mute at boot (`src/main.ts`), so a capture script that needs audio must unmute.
 - **Node version is pinned only in CI.** Nothing stops a local install on another Node major.
 
 ## Accuracy audit
 
 - 2026-12-03, at `1bf6f21`. Read `package.json`, `package-lock.json` (versions of electron, vite, vitest, electron-builder, typescript), `vite.config.ts`, `tsconfig.json`, `electron-builder.yml`, `desktop/main.cjs`, `index.html`, `public/manifest.webmanifest`, `.gitignore` and the three workflows in full. Grepped the tracked tree, `node_modules` and docs excluded, for `import.meta.env`, `process.env`, `process.argv`, `localStorage`, `location.*`, `URLSearchParams` and `build.json`, and listed the tracked files for `.env*`, `.nvmrc` and separate Vitest or Playwright configs (none). Checked that no test file imports `src/main.ts` or `src/ui/panel.ts` and that `src/save/telemetry.test.ts` passes the build name explicitly. Electron, Vite and Vitest defaults couldn't be read because `node_modules` holds no packages, and the owner chose not to install them; those cells say unknown. Confirmed no secret value appears in this doc. Checked citations with `guard docs-check`. Raised no finding; cites F-005, F-023, F-029, F-030, F-032 and F-041.
+- 2026-12-03, at `a1a1aa2` (correction after intake:testing-setup): that commit added `vitest.config.ts`, `playwright.config.ts`, `@playwright/test` 1.64.1 and the `test:unit`, `test:integration`, `test:e2e` and `test:all` scripts, which made the Scripts table, the `test.include` row, the test-versus-deployed intro and the `test/` gotcha stale. Read both configs, the `package.json` scripts, `test/setup/*.ts` and `test/e2e/smoke.spec.ts`; confirmed in the installed Vitest that it looks for `vitest.config` before `vite.config`. Added the two configs to `sources`. Only test settings were re-checked, so `verified` stays at `1bf6f21` and the Electron unknowns stand. Raised no finding.

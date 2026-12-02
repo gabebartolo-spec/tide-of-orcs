@@ -8,7 +8,7 @@ related: []
 ---
 # Let's Hunt Some Orc! Documentation
 
-Let's Hunt Some Orc! is a single-player incremental tower-defence game. It is written in strict TypeScript, built with Vite, tested with Vitest and drawn with Canvas 2D under a plain DOM panel. It ships as a static web build for itch.io, and an optional Electron shell (`desktop/main.cjs`) packages the same build for the Windows desktop.
+Let's Hunt Some Orc! is a single-player incremental tower-defence game. It is written in strict TypeScript, built with Vite, tested with Vitest (unit and integration) and Playwright (browser end to end), and drawn with Canvas 2D under a plain DOM panel. It ships as a static web build for itch.io, and an optional Electron shell (`desktop/main.cjs`) packages the same build for the Windows desktop.
 
 ## Quickstart
 
@@ -40,13 +40,22 @@ npm run balance -- --minutes 30 --policy greedy --quiet
 npm run build     # tsc --noEmit && vite build, into dist/
 ```
 
+`npm test` runs the Vitest `unit` and `integration` projects. Each layer also has its own script, and the browser layer runs only on request (CI never runs it):
+
+```
+npm run test:unit         # vitest run --project unit
+npm run test:integration  # vitest run --project integration
+npm run test:e2e          # playwright test: builds dist/, serves it on 127.0.0.1:4318, runs Chromium
+npm run test:all          # all three in turn
+```
+
 **Simulation.** `npm run balance` plays the pure sim headless with a scripted policy (`sim/run.ts`). `npm run arena` drops chosen orcs on a field at any wave (`sim/arena.ts`). `npm run batch -- jobs.txt` runs a jobs file of balance runs over several seeds (`sim/batch.ts`). Each file's header lists its flags.
 
 The full script table, the local setup notes and the build profiles are in [operations/configuration.md](operations/configuration.md).
 
 ## Project structure
 
-`src/` holds the game in layers: pure simulation (`src/sim/`), drawing (`src/render/`), the DOM panel (`src/ui/`), data tables (`src/data/`) and the save (`src/save/`), with `src/game.ts` as the controller between UI and sim. `sim/` holds the headless balance tools and `desktop/` the Electron shell. The annotated map is [architecture/file-tree.md](architecture/file-tree.md).
+`src/` holds the game in layers: pure simulation (`src/sim/`), drawing (`src/render/`), the DOM panel (`src/ui/`), data tables (`src/data/`) and the save (`src/save/`), with `src/game.ts` as the controller between UI and sim. `sim/` holds the headless balance tools and `desktop/` the Electron shell. Unit tests sit beside the code; `test/` holds the cross-module unit, integration and e2e tests, their helpers and the safety guard that keeps every test run local. The annotated map is [architecture/file-tree.md](architecture/file-tree.md).
 
 ## Documentation index
 
@@ -121,3 +130,5 @@ The full script table, the local setup notes and the build profiles are in [oper
 - Owner findings: each id was matched to an Owner-docs row only where that doc's own claim is wrong, as read from each finding's `What:` line in [intake-findings.md](intake-findings.md). A finding that only cites an owner doc as correct is not listed against it.
 - Human-voice pass by hand: no em dashes, no sentences opening with "And" or "But", no filler.
 - Findings raised: none.
+
+2026-12-03, correction at `a1a1aa2` (after intake:testing-setup): that commit added the `test/` tree, `vitest.config.ts`, `playwright.config.ts` and the `test:unit`, `test:integration`, `test:e2e` and `test:all` scripts. Added Playwright to the stack line, the four scripts to the quickstart and `test/` to the project structure, checked against `package.json` `scripts` and both configs. `verified` stays at `ae6ec5d`; the test counts above are from that audit. Findings raised: none.

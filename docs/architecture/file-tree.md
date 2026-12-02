@@ -5,6 +5,8 @@ sources:
   - package.json
   - tsconfig.json
   - vite.config.ts
+  - vitest.config.ts
+  - playwright.config.ts
   - eslint.config.js
   - electron-builder.yml
   - index.html
@@ -23,15 +25,17 @@ Let's Hunt Some Orc! is a TypeScript browser game built with Vite. It draws with
 - The layer split: the module headers in `src/` and the CLAUDE.md "Code conventions", enforced in part by `eslint.config.js` (no `Date` in `src/sim/**` and `src/data/**`).
 - Build and entry: `package.json` (scripts, `main`), `index.html` (loads `/src/main.ts`), `vite.config.ts`, `tsconfig.json`, `electron-builder.yml`.
 
-> The owner's own layout is `docs/ARCHITECTURE.md` §Repo layout. It is partly stale (F-001, F-005) and lists only `src/` and `sim/run.ts`, so this doc covers the rest. Every owner doc and its open findings are listed in [intake-existing-docs.md](../intake-existing-docs.md). Findings live in [intake-findings.md](../intake-findings.md).
+> The owner's own layout is `docs/ARCHITECTURE.md` §Repo layout. It is partly stale (F-001, F-005: it calls `test/` empty) and lists only `src/` and `sim/run.ts`, so this doc covers the rest. Every owner doc and its open findings are listed in [intake-existing-docs.md](../intake-existing-docs.md). Findings live in [intake-findings.md](../intake-findings.md).
 
 ## Annotated directory tree
 ```
 .
 ├── index.html                 page shell: header HUD, field canvas, panel markup; loads /src/main.ts and /src/ui/style.css
-├── package.json               npm scripts (dev, build, test, lint, balance, arena, batch, desktop, desktop:pack); devDependencies only
+├── package.json               npm scripts (dev, build, test, test:unit, test:integration, test:e2e, test:all, lint, balance, arena, batch, desktop, desktop:pack); devDependencies only
 ├── tsconfig.json              strict type check for src/, sim/ and test/ (noEmit; Vite does the bundling)
-├── vite.config.ts             Vite base './', es2022 build, Vitest test globs
+├── vite.config.ts             Vite base './', es2022 build; its own Vitest test globs are dropped by vitest.config.ts
+├── vitest.config.ts           Vitest: vite.config.ts plus the unit and integration projects and the safety guard
+├── playwright.config.ts       Playwright e2e: builds dist/ and serves it with vite preview on 127.0.0.1:4318, Chromium only
 ├── eslint.config.js           recommended JS + typescript-eslint; bans the Date global in src/sim and src/data
 ├── electron-builder.yml       Windows desktop package (release/win-unpacked/) for a Steam depot
 ├── CLAUDE.md, CREDITS.md      agent guide; asset credits
@@ -58,6 +62,12 @@ Let's Hunt Some Orc! is a TypeScript browser game built with Vite. It draws with
 │   ├── spearman.ts            one pacing comparison (npx tsx sim/spearman.ts)
 │   ├── batches/               jobs files (*.txt) and RUN, the file whose change starts the balance-batch workflow
 │   └── results/               committed summary.md and runs.csv per batch
+├── test/                      cross-module tests (intake:testing-setup); unit tests also sit beside the code in src/ and sim/
+│   ├── unit/                  Vitest unit project: smoke test and the safety guard's own tests
+│   ├── integration/           Vitest integration project: GameController and save/load over the in-memory storage double
+│   ├── e2e/                   Playwright specs (*.spec.ts) against the production build in Chromium
+│   ├── helpers/               storage double, fixed clock, GameController fixtures, safety checks
+│   └── setup/                 the safety guard: Vitest globalSetup and setupFiles, Playwright globalSetup
 ├── desktop/
 │   ├── main.cjs               Electron shell: serves dist/ over app://tide, pins userData
 │   └── icon.png               app icon for the packaged exe
@@ -84,7 +94,7 @@ Let's Hunt Some Orc! is a TypeScript browser game built with Vite. It draws with
 ├── docs/                      owner docs (GDD, BALANCE, SKILL-TREE, ARCHITECTURE, ...), art/, itch/, log/, plans/, intake files
 └── .github/workflows/         ci.yml, itch.yml, balance-batch.yml
 ```
-Left out: `node_modules/`, `dist/`, `release/`, `sim/out/`, `tools/typeface/out/` and `tools/trailer/out*/` (all git-ignored).
+Left out: `node_modules/` (Playwright writes its results to `node_modules/.playwright/test-results`), `dist/`, `release/`, `sim/out/`, `tools/typeface/out/` and `tools/trailer/out*/` (all git-ignored).
 
 ## Layered module structure
 There is no router and no framework discovery. The browser loads one module, `src/main.ts`, and everything else is reached through relative imports. The layout is a set of layers, each a folder under `src/`, with rules set by CLAUDE.md and the module headers.
@@ -98,7 +108,7 @@ There is no router and no framework discovery. The browser loads one module, `sr
 | Events out of the sim | The sim pushes `SimEvent`s on an `EventBus`; render, UI and audio drain them once per frame | `src/sim/events.ts::EventBus`, `src/data/audio.ts::cueFor` |
 | Render reads only | Renderers draw from sim state and never write it | `src/render/field.ts::FieldRenderer` |
 | Palette tokens | Render colours come from `P`, never hex literals | `src/render/palette.ts::P` |
-| Tests beside code | `*.test.ts` next to the module; Vitest picks up `src/**`, `sim/**` and `test/**` | `src/sim/heartwood.test.ts` |
+| Tests beside code, cross-module tests in `test/` | `*.test.ts` next to the module. `vitest.config.ts` sorts them into two projects: `unit` (`src/**`, `sim/**`, `test/unit/**`) and `integration` (`test/integration/**`). Playwright runs `test/e2e/**/*.spec.ts` | `src/sim/heartwood.test.ts`, `test/integration/smoke.test.ts` |
 | Named exports, relative imports | No default exports in `src/` or `sim/`; no path aliases in `tsconfig.json` | `sim/run.ts` imports `../src/sim/step` |
 | Assets by URL | Loaders build URLs under `public/` from `import.meta.env.BASE_URL` | `src/render/sprites.ts::ATLAS_URL`, `src/data/itemArt.ts::ITEM_ICON_DIR` |
 
@@ -127,7 +137,7 @@ Layer map (who may import whom, as the code does it today):
 | An item icon | `public/items/<id>.webp`, looked up by `src/data/itemArt.ts` | Rendered from the approved Meshy model (`meshy_output/APPROVED.md`, `render_icons.py`, `centre_icons.py`) |
 | A panel, tab or HUD piece | `src/ui/` (a module per pane), markup in `index.html`, styles in `src/ui/style.css` | Copy in `src/data/strings.ts::STR` |
 | A save field | `src/save/schema.ts` (bump `CURRENT_VERSION`), a step in `src/save/migrate.ts::migrations`, and a fixture `src/save/fixtures/v<old>.ts` | Ask the director first (CLAUDE.md); `src/save/oldSaves.test.ts` plays every fixture |
-| A test | `<module>.test.ts` beside the module | There is no `test/` folder (F-005) |
+| A test | a unit test as `<module>.test.ts` beside the module (or under `test/unit/`); a GameController or save round trip under `test/integration/`; a browser test as `test/e2e/<name>.spec.ts` | Shared helpers are in `test/helpers/` (`test/helpers/memoryStorage.ts::installMemoryStorage`, `test/helpers/controller.ts::freshController`, `test/helpers/clock.ts::fixClock`). `npm run test` runs unit and integration; e2e runs only under `npm run test:e2e` or `test:all` |
 | A balance experiment | a jobs file in `sim/batches/`, then point `sim/batches/RUN` at it on a `claude/**` branch | `.github/workflows/balance-batch.yml` runs it. A local run writes to `sim/out/` (ignored); results worth keeping are committed under `sim/results/<label>/` |
 | A capture or perf check | `tools/<name>.mjs` | Needs `npm run dev` on a port and a Chrome debug port, as each header says |
 | A session log | `docs/log/YYYY-MM-DD.md` | CLAUDE.md "Working in this repo" |
@@ -138,7 +148,9 @@ Layer map (who may import whom, as the code does it today):
 | `package.json` | Scripts; `main` is `desktop/main.cjs` for Electron; `"type": "module"`; devDependencies only (no runtime dependencies) |
 | `package-lock.json` | Pinned dependency tree (`npm ci` in every workflow) |
 | `tsconfig.json` | Strict TS (ES2022, `moduleResolution: Bundler`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), `noEmit`; includes `src`, `sim`, `test` |
-| `vite.config.ts` | `base: './'` for itch.io and `app://`; build target es2022, no sourcemaps; Vitest `test.include` |
+| `vite.config.ts` | `base: './'` for itch.io and `app://`; build target es2022, no sourcemaps. Its `test.include` is no longer read: `vitest.config.ts` drops the `test` block |
+| `vitest.config.ts` | Merges `vite.config.ts` without its `test` block; projects `unit` and `integration`; `globalSetup` `test/setup/globalSetup.ts` and `setupFiles` `test/setup/guard.ts` (the safety guard) |
+| `playwright.config.ts` | e2e under `@playwright/test` 1.64.1: `testDir` `test/e2e`, one Chromium project, one worker, no retries; `webServer` runs `npm run build` then `vite preview` on `127.0.0.1:4318`; `globalSetup` `test/setup/e2eGlobalSetup.ts` |
 | `eslint.config.js` | Lint rules for `npm run lint` (`eslint src sim && tsc --noEmit`) |
 | `electron-builder.yml` | `npm run desktop:pack`: Windows `dir` target in `release/`, `desktop/icon.png`, English locale only |
 | `.gitignore` | Ignores build output, `sim/out`, `release`, `tools/typeface/out` |
@@ -149,16 +161,19 @@ Layer map (who may import whom, as the code does it today):
 | `.github/workflows/balance-batch.yml` | On `claude/**` pushes that change `sim/batches/RUN`: one job per batch label |
 
 ## Gotchas for implementers
-- **`test/` is configured but absent.** `tsconfig.json` `include` and the Vitest `test.include` in `vite.config.ts` both name `test/`, which does not exist (F-005). Tests sit beside the code.
+- **Two Vitest globs, one in use.** `vite.config.ts` still has a `test.include`, but Vitest reads `vitest.config.ts`, which strips that block and sets its own per project. Change the globs in `vitest.config.ts`.
+- **The safety guard fails closed.** Every Vitest and Playwright session first checks that asset bases, page origins and storage are local (`test/helpers/safety.ts::assertLocalTargets`), and each Vitest worker wraps `fetch` so a non-loopback request throws (`test/helpers/safety.ts::guardFetch`). A test that needs a remote URL fails by design.
+- **Lint covers `test/` only by type.** `tsc --noEmit` checks `test/` through `tsconfig.json` `include`; `eslint src sim` does not lint it. Neither checks `vitest.config.ts` or `playwright.config.ts`, which sit outside `include`.
 - **Two `sim` folders.** `src/sim/` is the game's simulation; top-level `sim/` is Node tooling that imports it. `npm run lint` checks both.
 - **Most asset scripts live inside a skill.** Code comments name `scripts/...` paths such as `scripts/ground/bake_ground.py` and `post_wall_decor.py`. Apart from `scripts/look/ink_outline.py`, these files are under `.claude/skills/mixamo-animate/scripts/`, not the root `scripts/` folder.
 - **Dead path art.** `src/data/pathArt.ts` and `public/sigils/` are not used at runtime; sigils are vector-drawn by `src/render/sigil.ts::drawSigil` (F-024).
 - **Phone sheets must match.** `src/render/sprites.ts` loads `public/sprites/half/` on the cheap quality tier with frame rects halved, so a changed sheet needs its half-size copy.
 - **Dev-only hooks.** `src/main.ts` exposes `window.__tide` only in dev builds, and most `tools/*.mjs` captures and the trailer rig drive the game through it. It also fetches `./build.json`, which only the itch workflow writes.
-- **Tool dependencies outside `package.json`.** `tools/trailer/rig.mjs` loads `playwright`, which is not a devDependency; the `tools/*.mjs` captures spawn a local Chrome. Python scripts under `art/`, `meshy_output/` and the skill run in Blender or a local Python.
+- **Tool dependencies outside `package.json`.** `tools/trailer/rig.mjs` loads `playwright`, which is not a direct devDependency (the lockfile installs `playwright` 1.64.1 only as a dependency of `@playwright/test`); the `tools/*.mjs` captures spawn a local Chrome. Python scripts under `art/`, `meshy_output/` and the skill run in Blender or a local Python.
 - **Committed review output.** `previews/`, `sim/results/` and `meshy_output/` hold generated images and data kept in git on purpose; `sim/out/` is the ignored scratch output.
 - **Frozen file.** `docs/prototype.html` is never edited (CLAUDE.md).
 
 ## Accuracy audit
 - 2026-12-03, at `0cc5ace`: listed tracked files with `git ls-files`, read each source file's module header, `package.json`, `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `electron-builder.yml`, `index.html` and the three workflows. Checked each cited symbol by grep (`GameController`, `step`, `createRng`, `NODES`, `deriveStats`, `EventBus`, `cueFor`, `CUES`, `FieldRenderer`, `P`, `ATLAS_URL`, `ITEM_ICON_DIR`, `migrations`, `STR`, `drawSigil`), the absence of default exports and path aliases, the runtime importers of `src/data/pathArt.ts` (none) and the references to each `src/ui/wood` and `src/ui/look` file. Confirmed the skill-folder location of the asset scripts that comments cite. Raised F-024 and F-025; cites F-001, F-005 and F-023.
 - 2026-12-03, at `dc2f2f7` (intake:document-api): the `src/game.ts` line said GameController is "the only caller into src/sim/". `ui/` and `render/` call pure sim query helpers directly, so it now says "the only writer" and cites F-033. See [api-reference.md](api-reference.md).
+- 2026-12-03, at `a1a1aa2` (correction after intake:testing-setup): that commit added `test/`, `vitest.config.ts`, `playwright.config.ts`, `@playwright/test` 1.64.1 and the `test:*` scripts, so the tree, the "Tests beside code" row, the "A test" placement row, the config table and the gotchas no longer matched. Read both new configs, the `package.json` scripts, `test/setup/*.ts` and the exports of `test/helpers/*.ts`; replaced the "`test/` is configured but absent" gotcha; added the two configs to `sources`. Only the test-related claims were re-checked, so `verified` stays at `0cc5ace`. F-005 is still cited for ARCHITECTURE.md calling `test/` empty. Raised no finding.
