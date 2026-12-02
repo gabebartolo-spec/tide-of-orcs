@@ -13,7 +13,8 @@ the evidence on the lines right below the item.
   - Checkpoint (attended): owner confirmed the scope as proposed on 2026-12-03.
 - [x] `intake:document-codebase`: docstrings across the code; tests pass before and after, no executable line changed
   - 2026-12-03: docstrings on 96 code files, coverage 51% -> 84% (P1-P3 all documented, P4 only where not obvious); esbuild minify-whitespace compare 96/96 identical to fc1985c; npm run test 557 passed / 87 files before and after (rerun by the main session at the phase boundary: 557/557, 0 blocked); npm run lint clean; guard docs-check consistent. Python and shell scripts, tests and save fixtures excluded (owner confirmed scope). Findings: F-018, F-019, F-020, F-021, F-022, F-023. Re-rated: none. Skills: fullstack-dev-skills:code-documenter, fullstack-dev-skills:spec-miner, fullstack-dev-skills:typescript-pro, fullstack-dev-skills:javascript-pro. human-voice: by hand
-- [ ] `intake:document-file-tree`
+- [x] `intake:document-file-tree`
+  - 2026-12-03: wrote docs/architecture/file-tree.md (14 top-level areas, layered-module map, placement table, config table, gotchas), verified at 0cc5ace; added the back-link in intake-existing-docs.md related:; cites F-001, F-005 (test/ include in tsconfig.json and vite.config.ts), F-023. Asset-script paths named under scripts/ that live in .claude/skills/mixamo-animate/scripts/ listed as a gotcha, no finding raised (outside the confirmed scope). guard docs-check consistent. Findings: F-024, F-025. Re-rated: none. Skills: fullstack-dev-skills:spec-miner, fullstack-dev-skills:code-documenter, fullstack-dev-skills:typescript-pro; no framework/structure skill matches (plain Canvas 2D + Vite, Electron shell, no UI framework). human-voice: by hand
 - [ ] `intake:document-data-model`
 - [ ] `intake:document-integrations`
 - [ ] `intake:document-api`

@@ -33,6 +33,8 @@ until triaged.
 | F-021 | The `fireballCast` event comment says fireballs are render and audio only; they deal damage | Low | code comments | open | intake:document-codebase |
 | F-022 | Five comments misstate a return value or effect (spawnOrc, earn, setTitle, LootFilter, Ceremony.burning) | Low | code comments | open | intake:document-codebase |
 | F-023 | Literal numbers in sim code, against CLAUDE.md rule 3 | Low | code | open | intake:document-codebase |
+| F-024 | `src/data/pathArt.ts` is imported only by its test, so `public/sigils/` is never loaded; its header and ARCHITECTURE §UI say the sigil images are drawn | Low | code | open | intake:document-file-tree |
+| F-025 | `src/ui/wood/sprout.svg` is referenced nowhere | Low | code | open | intake:document-file-tree |
 
 ## Open questions
 
@@ -282,6 +284,26 @@ until triaged.
 - **Recommendation:** Move them into `src/data/balance.ts` (VANGUARD, a pool-size constant, companion start posts).
 - **Surfaced in:** code comment only; no doc repeats it
 - **Tests:** none: no behaviour to characterize, the numbers are the evidence; evidence: `grep -n "600\|260\|0.12\|+ 10" src/sim/state.ts src/sim/vanguard.ts`
+
+### F-024 Path sigil images are never loaded
+- **Severity:** Low (code). Row: Low, dead code and drift; no adjustment
+- **Status:** open
+- **Location:** `src/data/pathArt.ts::pathSigilFile`, `src/render/sigil.ts::drawSigil`
+- **What:** `src/data/pathArt.ts` builds the URL of `public/sigils/<path>.webp`, but no runtime module imports it; only `src/data/pathArt.test.ts` does. Its header says `render/sigil.ts` draws the image on the Replant cards and keeps the vector sigil as a fallback until it loads. `src/render/sigil.ts` says the opposite: the Meshy pictures are no longer drawn, and `drawSigil` draws vector marks only. `docs/ARCHITECTURE.md` §UI also says path sigils come from `public/sigils/<path>.webp` through `data/pathArt.ts`. The three files in `public/sigils/` ship in the build and are never fetched.
+- **Impact:** A reader who trusts the header or ARCHITECTURE edits art that never shows; the build carries unused images.
+- **Recommendation:** Delete `pathArt.ts`, its test and `public/sigils/`, or wire the images back into `drawSigil` if the director wants them; fix the header and ARCHITECTURE §UI to match.
+- **Surfaced in:** [architecture/file-tree.md](architecture/file-tree.md)
+- **Tests:** none: dead code, nothing to run; evidence: `grep -rn "pathArt" src --include=*.ts`
+
+### F-025 An unreferenced UI asset
+- **Severity:** Low (code). Row: Low, dead code; no adjustment
+- **Status:** open
+- **Location:** `src/ui/wood/sprout.svg`
+- **What:** Every other file in `src/ui/wood/` and `src/ui/look/` is referenced from `src/ui/style.css`. `sprout.svg` is referenced by no file in `src/` or `index.html`, so Vite never bundles it.
+- **Impact:** A stray asset; a reader may assume it is in use.
+- **Recommendation:** Delete it, or reference it where it was meant to go.
+- **Surfaced in:** [architecture/file-tree.md](architecture/file-tree.md)
+- **Tests:** none: dead asset, nothing to run; evidence: `grep -rn "sprout" src index.html`
 
 ## Test coverage
 
