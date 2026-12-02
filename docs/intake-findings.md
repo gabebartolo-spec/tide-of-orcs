@@ -50,6 +50,7 @@ until triaged.
 | F-038 | `toggleHeirloom` (OP-015) names a heirloom without the Heirloom Heartwood node; only the satchel hides the button | Low | satchel | open | intake:document-features |
 | F-039 | CLAUDE.md says the elf "rallies melee vanguard with starlight"; the vanguard line is free and respawns once Muster is bought | Low | docs | open | intake:document-glossary |
 | F-040 | Rootwarden's 6-piece text (satchel and BALANCE) promises free rallies for 10 s; the code returns the fallen line once, at once | Low | sets | open | intake:document-glossary |
+| F-041 | Item strings from an imported save reach `innerHTML` unescaped, so a crafted save string runs its own script in the game page | Medium | save | open | intake:document-security |
 
 ## Open questions
 
@@ -377,6 +378,7 @@ until triaged.
 - **Recommendation:** Open only `https:` URLs (or a fixed list of hosts) in `setWindowOpenHandler` and deny the rest.
 - **Surfaced in:** [architecture/external-integrations.md](architecture/external-integrations.md)
 - **Tests:** none: Electron main-process code, no test layer runs it; evidence: `grep -n "openExternal" desktop/main.cjs`
+- **Update 2026-12-03 (intake:document-security):** F-041 shows a path to this handler: a crafted save string, once imported, runs script in the game page, and that script can call `window.open`. The rating stays Low here; F-041 carries the path. Also surfaced in [security/security.md](security/security.md).
 
 ### F-031 steamName has no runtime caller
 - **Severity:** Low (code). Row: Low, dead code; no adjustment
@@ -477,6 +479,16 @@ until triaged.
 - **Recommendation:** Decide which is intended, then align the satchel text and BALANCE with the code, or add the window to the code with its duration in `SET_FX`.
 - **Surfaced in:** [domain/glossary.md](domain/glossary.md)
 - **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "freeRally" src/sim/barricade.ts src/data/strings.ts src/data/lootTables.ts`
+
+### F-041 Imported item strings reach innerHTML unescaped
+- **Severity:** Medium (save). Row: Medium, a missing control has an exploit path shown in this app; no adjustment
+- **Status:** open
+- **Location:** `src/ui/satchel.ts::SatchelPane.render`, `src/ui/satchel.ts::SatchelPane.renderDetail`, `src/ui/satchel.ts::itemName`, `src/ui/satchel.ts::affixText`, `src/ui/glyphs.ts::glyph`, `src/ui/compare.ts::cmpSide`, `src/ui/panel.ts::Panel.lootBanner`, `src/save/storage.ts::importSave`
+- **What:** The satchel, compare plates and loot banner build their markup as template strings and assign it with `innerHTML`. Item fields that come straight from the save go into that markup with no escaping: `uid` and `rarity` as attribute and class values, and the raw `base`, `mythic` or affix id whenever it matches no data table (`itemName` and `affixText` fall back to the stored string). Import (`importSave`, then `migrate` and `loadState`) checks only the save's version and never checks the type or content of these fields (F-027). A save string written by someone else therefore puts its own markup, script included, into the game page once the player imports it and opens the satchel. In the web build that script runs with the game's origin and its `localStorage`. In the desktop build it can call `window.open`, which reaches `shell.openExternal` with any scheme (F-030). The page sets no Content-Security-Policy on either target. Found by reading the code; no test has run it yet. Reproduction: restricted file.
+- **Impact:** A player who pastes a save string from someone else (a shared save, a "maxed save" post) runs that person's script in their game. That script can read or replace the player's save and other game storage, and in the desktop build can hand any URL to the OS. What else shares the web build's storage origin on itch.io is unknown from the repo.
+- **Recommendation:** Validate imported items against the data tables (`uid` shape, `RARITIES`, `BASES`, `MYTHICS`, `AFFIXES`, `SLOTS`) and drop or reject what fails, and escape every interpolated value in the UI's template strings (or build those nodes with `textContent`). Adding a Content-Security-Policy without `'unsafe-inline'` scripts to `index.html` would also stop injected inline handlers.
+- **Surfaced in:** [security/security.md](security/security.md)
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "innerHTML" src/ui/satchel.ts src/ui/compare.ts src/ui/panel.ts`
 
 ## Test coverage
 
