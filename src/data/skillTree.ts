@@ -1,8 +1,10 @@
 /** Skill tree nodes. Mirrors docs/SKILL-TREE.md exactly. Ids are stable API. */
 import type { PathId } from './paths';
 
+/** The skill tree's branches. */
 export type Branch = 'Bow' | 'Companions' | 'Armoury' | 'Grove' | 'Barricade' | 'Vanguard' | 'Spoils';
 
+/** Every skill node id; stable save keys (renaming one needs a migration, CLAUDE.md). */
 export type NodeId =
   | 'root' | 'sharp' | 'draw' | 'crit' | 'multi' | 'pierce' | 'moon' | 'wide'
   | 'wolf' | 'fangs' | 'ranger' | 'warden' | 'hawk' | 'treant' | 'bond'
@@ -20,6 +22,8 @@ export type NodeId =
   // TB-193a path branches
   | 'coil' | 'viper' | 'venom' | 'toxin' | 'gaze' | 'foxden' | 'foxhide' | 'foxrun' | 'foxpack' | 'cunning' | 'magpie' | 'glitter' | 'trinket' | 'haggle' | 'shiny';
 
+/** One tree node (docs/SKILL-TREE.md): parent (null for the root), max rank, cost base and growth (`balance.ts::nodeCost`),
+ *  position on the tree canvas (x, y) and the effect text. */
 export interface SkillNode {
   id: NodeId;
   name: string;

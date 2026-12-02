@@ -1,11 +1,10 @@
-import { CAMP_BACKDROP } from '../data/presentation';
-import { P } from './palette';
-import { quality } from './quality';
-
 /** The Camp scene's backdrop (TB-188j, docs/plans/elf-encampment.md §1): a plate rendered in Blender in the buildings' own style
  *  (forest, meadow, the road in front of the row), darkened toward the canvas bottom (TB-188k); contact shadows are baked into the
  *  building images. Static, so it is composed once
  *  per canvas size (and once more when the plate loads) to an offscreen canvas and blitted each frame. */
+import { CAMP_BACKDROP } from '../data/presentation';
+import { P } from './palette';
+import { quality } from './quality';
 
 const B = CAMP_BACKDROP;
 let plate: HTMLImageElement | null = null;
@@ -16,6 +15,7 @@ function load(): void {
   const im = new Image(); im.onload = (): void => { plate = im; }; im.src = `${import.meta.env.BASE_URL}${quality.q.cheap ? B.srcPhone : B.src}`;
 }
 
+/** Draws the Camp backdrop plate, recomposed to an offscreen canvas only when the canvas size changes or the plate loads. */
 export class CampBackdrop {
   private cv: HTMLCanvasElement | null = null;
   private key = '';

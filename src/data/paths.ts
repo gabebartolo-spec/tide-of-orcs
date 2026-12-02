@@ -5,6 +5,7 @@
 export type PathId = 'serpent' | 'fox' | 'magpie';
 export const PATH_IDS: readonly PathId[] = ['serpent', 'fox', 'magpie'];
 
+/** A specialisation path's display data. */
 export interface PathDef { id: PathId; name: string; focus: string }
 export const PATHS: Readonly<Record<PathId, PathDef>> = {
   serpent: { id: 'serpent', name: 'Path of the Serpent', focus: 'Archery: venom, crits and reach' },
@@ -12,6 +13,7 @@ export const PATHS: Readonly<Record<PathId, PathDef>> = {
   magpie: { id: 'magpie', name: 'Path of the Magpie', focus: 'Economy: starlight, loot and Glimmer' },
 };
 
+/** Type guard: x is a known path id. */
 export const isPath = (x: unknown): x is PathId => typeof x === 'string' && (PATH_IDS as readonly string[]).includes(x);
 
 /** P-193 placeholder numbers. Fractions unless named otherwise; seconds as `…Secs`; field px as `…Reach`. */

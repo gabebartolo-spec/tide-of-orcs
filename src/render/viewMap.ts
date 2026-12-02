@@ -1,3 +1,4 @@
+/** Where the 900x480 plain sits in the full-window canvas, and canvas points to plain points (TB-207). */
 import { FIELD } from '../data/balance';
 
 /** The plain's placement in the full-window canvas (TB-207): scale k and top-left (ox, oy) in CSS px. */

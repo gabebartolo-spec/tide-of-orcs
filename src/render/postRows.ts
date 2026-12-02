@@ -1,3 +1,4 @@
+/** The elf's post: which world rows its archers stand on and where they are drawn, fitted under the bush skirt (TB-267). */
 import { DEPTH } from '../data/presentation';
 import { depthScale, depthY } from './depth';
 

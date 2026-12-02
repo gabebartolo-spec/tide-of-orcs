@@ -1,8 +1,7 @@
+/** Camp decor (TB-250 batch 2): which trophies and path banners the player has earned, and the camp's draw order with them. */
 import { BuildingId } from '../data/camp';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { CAMP_DECOR_ART, CAMP_DRAW_ORDER, CAMP_SPOTS, CampDecorId } from '../data/presentation';
-
-/** Camp decor (TB-250 batch 2): which trophies and path banners the player has earned, and the camp's draw order with them. */
 
 const DECOR_OF = new Map<string, CampDecorId>();
 for (const a of ACHIEVEMENTS) if (a.cosmetic && a.cosmetic in CAMP_DECOR_ART) DECOR_OF.set(a.id, a.cosmetic as CampDecorId);
@@ -17,6 +16,7 @@ export function campDecor(earned: readonly string[]): readonly CampDecorId[] {
 }
 let last: { earned: readonly string[] | null; n: number; out: readonly CampDecorId[] } = { earned: null, n: 0, out: [] };
 
+/** One thing the camp draws: a building or an earned decor piece. */
 export type CampLayer = { readonly kind: 'building'; readonly id: BuildingId } | { readonly kind: 'decor'; readonly id: CampDecorId };
 
 /** Buildings and earned decor, back to front by the scene y each stands on, so a nearer thing overlaps a farther one. */

@@ -1,3 +1,4 @@
+/** Which sprite loop (walk, attack, idle) an orc or vanguard plays, and how far into its clip, read from sim state. Read-only. */
 import { wallX } from '../sim/wallLine';
 import { ORC_FX } from '../data/orcs';
 import { BARRICADE, ORC_WOB, VANGUARD } from '../data/balance';

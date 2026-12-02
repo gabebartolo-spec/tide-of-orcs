@@ -5,7 +5,9 @@ import { STR } from '../data/strings';
 import { fmt } from './format';
 import { calm, pop } from './juice';
 
+/** How a stat value reads: percent, multiplier, on/off, plain number or seconds. */
 export type StatKind = 'pct' | 'x' | 'flag' | 'num' | 'secs';
+/** One tooltip row: label, value now and next, and whether the change is for the better. */
 export interface PlateRow { label: string; now: string; next: string; up: boolean }
 
 /** Flatten a Stats-like object to dotted numeric leaves (booleans become 0/1, null 0, strings are skipped). */
@@ -55,11 +57,13 @@ export class Plate {
   readonly el: HTMLElement;
   private key = '';
   constructor() { this.el = document.createElement('div'); this.el.className = 'plate'; this.el.hidden = true; this.el.setAttribute('role', 'tooltip'); document.body.appendChild(this.el); }
+  /** Fill the plate with `html` (only when `key` changes, springing in unless motion is calm) and place it by the cursor (cx, cy). */
   show(key: string, html: string, cx: number, cy: number): void {
     if (key !== this.key) { this.el.innerHTML = html; this.key = key; this.el.hidden = false; if (!calm()) pop(this.el); }
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, r = this.el.getBoundingClientRect();
     const p = placePlate(cx, cy, r.width, r.height, innerWidth, innerHeight, PLATE.gap * rem);
     this.el.style.left = `${p.x}px`; this.el.style.top = `${p.y}px`;
   }
+  /** Hide the plate. */
   hide(): void { this.el.hidden = true; this.key = ''; }
 }

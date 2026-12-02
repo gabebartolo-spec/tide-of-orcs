@@ -1,8 +1,9 @@
-import { EVENT_CAP } from '../data/balance';
 /** Sim → render/audio events. Sim pushes; observers drain once per frame. */
+import { EVENT_CAP } from '../data/balance';
 
 /** What struck an orc's killing blow (TB-249): achievements count kills by source. Chained deaths (shatter, venom burst) are `other`. */
 export type KillSrc = 'lob' | 'star' | 'arrow' | 'bounce' | 'knife' | 'bolt' | 'storm' | 'burn' | 'venom' | 'wolf' | 'hawk' | 'treant' | 'vanguard' | 'thorns' | 'other';
+/** Everything the sim reports to render, audio, UI and achievements in a step, keyed by `t`. */
 export type SimEvent =
   /** `champ`: it marched in a boss wave; `beats`: a war drummer's drum beats before it fell (0 for other kinds). */
   | { t: 'kill'; x: number; y: number; loot: number; kind: string; by: KillSrc; champ: boolean; beats: number }
@@ -43,7 +44,8 @@ export type SimEvent =
   | { t: 'chill'; x: number; y: number; r: number }
   | { t: 'shatter'; x: number; y: number; r: number }
   | { t: 'starfall' }
-  /** Orc shaman (TB-127): a fireball leaves the staff at (x, y) for (tx, ty); it lands with strike radius r. Render and audio only until TB-087 gives it damage. */
+  /** Orc shaman (TB-127): a fireball leaves the staff at (x, y) for (tx, ty); it lands with strike radius r. Since TB-087 it
+   *  carries damage (`shaman.ts::fireballLands`); the comment's old "render and audio only" no longer holds (F-021). */
   | { t: 'fireballCast'; x: number; y: number; tx: number; ty: number }
   | { t: 'fireballStrike'; x: number; y: number; r: number }
   /** A wolf rider leapt a vanguard (TB-087). */
@@ -77,11 +79,15 @@ export type SimEvent =
 const FX_ONLY: ReadonlySet<SimEvent['t']> = new Set<SimEvent['t']>(['hit', 'orcSwing', 'vanStrike', 'bleed', 'bounceHit', 'fireStrike', 'chill', 'stun',
   'pinned', 'burnSpread', 'vanguardHit', 'fireballCast', 'fireballStrike', 'bite', 'hawkDive', 'drumBeat', 'riderLeap', 'starCloak', 'ignite', 'knife']);
 
+/** The per-frame event buffer. `push` keeps every event up to `EVENT_CAP.fxCap`; past that only non-FX events, up to
+ *  `EVENT_CAP.hardCap`; beyond that events are dropped silently (TB-271). `drain` returns the buffer and starts a new one. */
 export class EventBus {
   private buf: SimEvent[] = [];
+  /** Queue `e`, subject to the caps above. */
   push(e: SimEvent): void {
     const n = this.buf.length;
     if (n < EVENT_CAP.fxCap || (n < EVENT_CAP.hardCap && !FX_ONLY.has(e.t))) this.buf.push(e);
   }
+  /** The step's events; the bus starts empty again. */
   drain(): SimEvent[] { const out = this.buf; this.buf = []; return out; }
 }

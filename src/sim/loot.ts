@@ -11,13 +11,14 @@ export type EquipPolicy = 'player' | 'greedy' | 'hoarder';
 export const itemScore = (it: Item): number =>
   it.affixes.reduce((a, x) => a + x.value, 0) * (it.mythic ? 1.5 : it.set ? 1.2 : 1);
 
+/** The worn items in slot order; slots that are empty or point at a missing uid are skipped. */
 export const equippedItems = (l: LootMeta): Item[] =>
   SLOTS.map((s) => l.items.find((i) => i.uid === l.equipped[s])).filter((i): i is Item => !!i);
 
-/** Salvage value in Glimmer by rarity rank (1, 2, 4, 8, 16). */
-/** Scavenger multiplies it (rounded down), Glimmerwork adds +1 (TB-101). */
+/** The Stats lines that shape salvage value: Scavenger's multiplier and Glimmerwork's flat bonus (TB-101). */
 export interface SalvageFx { salvageMult: number; salvagePlus: number }
 const NO_FX: SalvageFx = { salvageMult: 1, salvagePlus: 0 };
+/** Salvage value in Glimmer by rarity rank (1, 2, 4, 8, 16). Scavenger multiplies it (rounded down), Glimmerwork adds +1 (TB-101). */
 export const salvageGlimmer = (it: Item, fx: SalvageFx = NO_FX): number => Math.floor(2 ** RARITIES.indexOf(it.rarity) * fx.salvageMult) + fx.salvagePlus;
 
 /** Glimmer for the next reroll on `it`: doubles with each one bought, Glimmerwork cuts it (TB-102). */
@@ -33,6 +34,8 @@ export function reroll(l: LootMeta, uid: string, i: number, rng: Rng, mult = 1, 
   return true;
 }
 
+/** Destroys item uid for its Glimmer (`salvageGlimmer`); clears the heirloom if it was this item. Returns false and changes
+ *  nothing when the item is missing, locked or worn. */
 export function salvage(l: LootMeta, uid: string, fx: SalvageFx = NO_FX): boolean {
   const i = l.items.findIndex((x) => x.uid === uid);
   const it = l.items[i];
@@ -42,10 +45,6 @@ export function salvage(l: LootMeta, uid: string, fx: SalvageFx = NO_FX): boolea
   return true;
 }
 
-/**
- * Take a new item. greedy: equip if it beats the slot, salvage the loser (never set pieces or mythics).
- * hoarder: keep everything, equip upgrades, salvage the weakest unequipped item only when the satchel is full.
- */
 /** Count a drop for the run summary and keep a copy if it beats the run's best: higher rarity first, then item score (TB-103). */
 export function noteDrop(run: { found?: Partial<Record<Rarity, number>>; best?: Item }, it: Item): void {
   const f = (run.found ??= {}); f[it.rarity] = (f[it.rarity] ?? 0) + 1;
@@ -53,6 +52,14 @@ export function noteDrop(run: { found?: Partial<Record<Rarity, number>>; best?: 
   if (d > 0 || (d === 0 && itemScore(it) > itemScore(b!))) run.best = structuredClone(it);
 }
 
+/**
+ * Take a new item. greedy: equip if it beats the slot, salvage the loser (never set pieces or mythics).
+ * hoarder: keep everything, equip upgrades, salvage the weakest unequipped item only when the satchel is full.
+ * player: an item below the loot filter's minimum rarity (never a mythic or set piece) is salvaged on the spot for Glimmer;
+ * otherwise it is kept and worn only when its slot is empty. Then, for every policy, the weakest spare items (not worn,
+ * locked, heirloom, set or mythic) are salvaged until the spare count is within `cap`; if none qualifies the satchel stays over.
+ * Mutates `l`.
+ */
 export function pickUp(l: LootMeta, it: Item, policy: EquipPolicy, cap: number = SATCHEL.base, fx: SalvageFx = NO_FX): void {
   l.items.push(it);
   const cur = l.items.find((x) => x.uid === l.equipped[it.slot]);
@@ -78,6 +85,7 @@ export function equip(l: LootMeta, uid: string): boolean {
   return true;
 }
 
+/** Flips the item's lock (a locked item is never salvaged); false when uid is unknown. */
 export function toggleLock(l: LootMeta, uid: string): boolean {
   const it = l.items.find((x) => x.uid === uid);
   if (!it) return false;
@@ -101,6 +109,7 @@ export function growHeirloom(l: LootMeta, levels: number): void {
   for (const a of it.affixes) a.value = Math.round(a.value * k * 1e4) / 1e4;
 }
 
+/** Sets the loot filter's minimum rarity (drops below it are salvaged on pick-up for the player); false when unchanged. */
 export function setFilter(l: LootMeta, minRarity: Rarity): boolean {
   if (l.lootFilter.minRarity === minRarity) return false;
   l.lootFilter.minRarity = minRarity;

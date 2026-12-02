@@ -1,3 +1,5 @@
+/** The DOM panel: HUD, tree detail and tooltip plate, tabs (Grove, Satchel, Camp, Replant, Deeds, Settings), toasts, loot banners
+ *  and the fallen overlay. It dispatches intents to GameController and never touches sim state. */
 import { tabTitle, type Tab } from './tabTitle';
 import { PRESTIGE, VanType } from '../data/balance';
 import { CONFIRM_ARM_MS } from '../data/settings';
@@ -44,6 +46,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getEl
 const touch = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const VAN_NAME: Record<VanType, string> = { spear: 'Spearman', blade: 'Bladedancer' };
 
+/** Owns every panel pane and routes sim events to toasts, banners and the fallen overlay. */
 export class Panel {
   private toastTimer = 0;
   private wipeArmed = false;
@@ -146,6 +149,7 @@ export class Panel {
     this.bossButton(); this.tierPicker();
   }
 
+  /** The tier Replant will march at: the one picked in camp, capped at the highest unlocked, else the highest. */
   private tier(): number { const top = this.game.state.meta.tier; return this.pickTier > 0 ? Math.min(this.pickTier, top) : top; }
   private stepTier(d: number): void { this.onCue('click'); this.pickTier = Math.max(1, Math.min(this.game.state.meta.tier, this.tier() + d)); this.tierPicker(); }
   private tierPicker(): void {
@@ -162,6 +166,9 @@ export class Panel {
     el.querySelector('.c')!.textContent = b ? STR.bossLeft(Math.ceil(BOSS_WAVE.secs - b.t), b.left) : STR.bossReadyN(n);
   }
 
+  /** React to the step's sim events: toasts for achievements, bosses, a node's first rank, a fallen vanguard and the wall regrowing;
+   *  banners for kept loot of the LOOT_TOAST rarities;
+   *  the fallen overlay on `barricadeFell`. */
   handleEvents(events: ReturnType<GameController['events']['drain']>): void {
     // a sweep on an old save can earn many at once: past ACH_N.toastBatch they share one line
     const won = events.flatMap((e) => (e.t === 'achievement' ? [e.id] : []));
@@ -217,6 +224,7 @@ export class Panel {
       + `<div class="pc">${maxed ? `<span class="done">${STR.plateMax}</span>` : !un && n.parent ? `<span class="lock">${STR.plateLocked(NODE[n.parent].name)}</span>` : n.base === 0 ? '' : `<span class="chip">${fmt(costOf(s, n))}</span>`}</div>`;
   }
 
+  /** Redraw the selected node's detail card: branch, name and rank, description, cost and the buy button. */
   renderDetail(): void {
     const s = this.game.state, n = NODE[this.tree.selected], lvl = rankOf(s, n.id), cost = costOf(s, n), maxed = lvl >= n.max, un = unlocked(s, n), hint = pathHint(s, n);
     $('detail').innerHTML = `
@@ -251,6 +259,7 @@ export class Panel {
   }
 
   private tab: Tab = 'grove';
+  /** Show tab `k`: hides the plate, sets the header title and button, closes the camp card off the Camp tab and the full tree off the Grove. */
   setTab(k: Tab): void {
     this.plate.hide();
     this.tab = k; $('camp-title').textContent = tabTitle(k); $('camp-go').textContent = k === 'prestige' ? STR.replantBtn : STR.campGo; document.body.dataset.tab = k;
@@ -318,6 +327,7 @@ export class Panel {
   private reportTimers = new TimerBag();
   /** After an import or wipe the old satchel pick, new-loot badge (TB-199) and tide pick (TB-216b) belong to the old game. */
   private resetSatchelView(): void { this.satchel.selected = null; this.markNew(0); this.pickTier = 0; }
+  /** Import the pasted save on a second press (the first arms the button); a bad string toasts an error and changes nothing. */
   private importSave(): void {
     const btn = $('btn-import'), str = $<HTMLTextAreaElement>('set-blob').value;
     if (!str.trim()) return;
@@ -331,6 +341,7 @@ export class Panel {
     this.toast(STR.imported);
   }
 
+  /** Open the fallen overlay: its title (fell or pulled back), the run's loot line and the battle report, whose rows roll in on timers. */
   private showFallen(chosen = false): void {
     $('fallen-title').textContent = chosen ? STR.pulledTitle : STR.fallenTitle;
     const r = this.game.state.run;
@@ -357,10 +368,12 @@ export class Panel {
     }
     $('fallen').hidden = false;
   }
+  /** Replant at the picked tier, close the overlay, reselect the root node, return to the field and toast the Heartwood gained. */
   private doReplant(): void {
     this.reportTimers.clear(); const hw = this.game.replant(this.tier()); $('fallen').hidden = true; this.tree.selected = 'sharp'; this.renderDetail(); this.renderHw(); this.setMode('run');
     this.toast(STR.replanted(hw));
   }
+  /** Wipe the save on a second press; the first press arms the button and a timer disarms it. */
   private wipe(): void {
     const btn = $('btn-reset');
     if (!this.wipeArmed) { this.wipeArmed = true; btn.textContent = STR.wipeConfirm; clearTimeout(this.wipeTimer); this.wipeTimer = window.setTimeout(() => { this.wipeArmed = false; btn.textContent = STR.wipe; }, CONFIRM_ARM_MS); return; }
@@ -376,6 +389,7 @@ export class Panel {
     document.documentElement.style.setProperty('--hud-clear', `${Math.max(0, Math.round(b))}px`);
   }
 
+  /** Show `msg` in the toast for 2.6 s, replacing any toast already shown. */
   toast(msg: string): void {
     this.clearHud(); const el = $('toast'); el.textContent = msg; el.classList.add('on');
     clearTimeout(this.toastTimer); this.toastTimer = window.setTimeout(() => el.classList.remove('on'), 2600);

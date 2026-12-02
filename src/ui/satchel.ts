@@ -16,6 +16,7 @@ import { calm } from './juice';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
+/** An item's display name: a mythic's own name, else its base name, prefixed with its set's name. */
 export const itemName = (it: Item): string => {
   if (it.mythic) return MYTHICS.find((m) => m.id === it.mythic)?.name ?? it.mythic;
   const base = BASES.find((b) => b.id === it.base)?.name ?? it.base;
@@ -23,6 +24,8 @@ export const itemName = (it: Item): string => {
   return set ? `${set} ${base}` : base;
 };
 
+/** An affix line ("+4.0% Damage"): multiplicative, crit, item find and luck affixes as a percent with one decimal, the rest as a flat
+ *  number with two; an unknown affix shows its id. */
 export const affixText = (a: Item['affixes'][number]): string => {
   const d = AFFIXES.find((x) => x.id === a.id);
   if (!d) return a.id;
@@ -42,6 +45,7 @@ const setBlock = (id: string, n: number, boost = 0): string => {
 /** A finger selects with a tap and wears with the Wear button; a long-press must not start a drag ghost (TB-218). */
 const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
+/** The Satchel tab: worn slots, the bag grid, set counts, the loot filter and the selected item's card, with drag to equip. */
 export class SatchelPane {
   selected: string | null = null;
   private sig = '';
@@ -130,6 +134,7 @@ export class SatchelPane {
     return `${l.items.length}|${l.nextUid}|${JSON.stringify(l.equipped)}|${l.glimmer}|${l.lootFilter.minRarity}|${l.items.filter((i) => i.locked).length}|${l.heirloom}|${this.game.state.stats.setBoost}|${this.game.state.stats.satchelCap}|${this.selected}`;
   }
 
+  /** Rebuild the whole tab from the loot state. */
   render(): void {
     const l = this.loot, worn = new Set(Object.values(l.equipped));
     this.sig = this.signature(); ($('sat-filter') as HTMLSelectElement).value = l.lootFilter.minRarity;

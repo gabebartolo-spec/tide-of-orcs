@@ -1,3 +1,4 @@
+/** Melee vanguard (TB-167, TB-173): the standing line and its respawns, marching, spreading and striking. Called from `step.ts`. */
 import { wallX } from './wallLine';
 import { FIELD, VANGUARD, VanType, vanBaseHp } from '../data/balance';
 import { EventBus } from './events';
@@ -11,9 +12,12 @@ function lineType(s: SimState): VanType {
   return blades < Math.floor(s.stats.vanCap / 2) ? 'blade' : 'spear';
 }
 
+/** Lane y for lane index 0, 1, 2…: alternately below and above the field's middle, `laneGap` apart. */
 const laneY = (lane: number): number => FIELD.h / 2 + (lane % 2 ? 1 : -1) * Math.ceil(lane / 2) * VANGUARD.laneGap;
 
-/** Put a vanguard on the field at no cost and regardless of the line cap (line slots, Standing Orders). */
+/** Put a vanguard on the field at no cost and regardless of the line cap (line slots, Standing Orders). It starts at
+ *  x = wallX - FIELD.barW + 10 (the 10 is a literal, F-023) and walks to wallX - FIELD.barW + VANGUARD.standX. Returns null when
+ *  the vanguard pool is full. */
 export function placeVanguard(s: SimState, type: VanType, line = false): Vanguard | null {
   const used = new Set<number>(); s.vans.forEach((o) => used.add(o.ty));
   const v = s.vans.alloc(); if (!v) return null;
@@ -37,6 +41,8 @@ function lineStep(s: SimState, ev: EventBus, dt: number): void {
   }
 }
 
+/** Advances every vanguard by dt: refills the line, marches toward orcs, mends, and swings at every orc in reach (one orc
+ *  unless the type cleaves). Pushes `vanStrike` and `bleed` events; kills go through `combat.ts::damage`. */
 export function vanguardStep(s: SimState, ev: EventBus, dt: number): void {
   const st = s.stats;
   lineStep(s, ev, dt);
@@ -109,6 +115,8 @@ export function engagedVanguard(s: SimState, o: Orc): Vanguard | null {
   return null;
 }
 
+/** Deals amount to vanguard v and pushes `vanguardHit`; at 0 HP pushes `vanguardFell`, releases it and, for a line slot,
+ *  queues its respawn timer. The 0.12 s hit flash is a literal (F-023). */
 export function hurtVanguard(s: SimState, ev: EventBus, v: Vanguard, amount: number): void {
   v.hp -= amount; v.hitT = 0.12;
   ev.push({ t: 'vanguardHit', x: v.x, y: v.y });

@@ -1,3 +1,5 @@
+/** Stats derivation (rule 4): the one place that reads skill node ids, turning tree levels, Heartwood ranks, camp levels and the
+ *  path into the `Stats` object every system reads. Gear is layered on afterward by `gear.ts::applyGear`. */
 import { CAMP_FX, CampLevels } from '../data/camp';
 import { NODE, NodeId } from '../data/skillTree';
 import { PATH_FX, PathId } from '../data/paths';
@@ -6,9 +8,11 @@ import { SATCHEL, SPOILS_FX } from '../data/lootTables';
 import { FOE_FX, OrcKind } from '../data/orcs';
 import { ARROWS, BARRICADE, ELF_FX, LOB, NODE_FX, PLAYER, SHOT_FX, SOURCES, STACKING, UNIT_FX, VANGUARD, WALL_TIER_RANKS } from '../data/balance';
 
+/** Ranks bought per skill node this run (absent = 0). */
 export type Levels = Partial<Record<NodeId, number>>;
 
-/** Everything systems read. Derived from levels + heartwood + Heartwood tree; never read node ids elsewhere. */
+/** Everything systems read. Derived from tree levels, Heartwood tree ranks, camp levels and the run's path, then worn gear
+ *  (`applyGear`); never read node ids elsewhere. Note: it used to say "+ heartwood"; total Heartwood feeds no stat (F-020). */
 export interface Stats {
   dmg: number; fireRate: number; lobCd: number; radius: number; arrows: number; pierce: number; crit: number;
   homing: boolean; fire: boolean;
@@ -50,6 +54,7 @@ export interface Stats {
   venom: number; venomMult: number; venomBurst: number; fang: number; packBuff: number; foxfire: number; shardP: number; hoardEvery: number; talon: number;
 }
 
+/** Companion and vanguard kinds that have their own per-unit node lines. */
 export type Unit = 'wolf' | 'ranger' | 'warden' | 'hawk' | 'treant' | 'spear' | 'blade';
 /** dmg and rate multiply (the wolf's dmg is already inside Stats.wolf); crit is a chance, critMult what a crit deals; spd multiplies move speed. */
 export interface UnitFx { dmg: number; rate: number; crit: number; critMult: number; spd: number }
@@ -67,6 +72,7 @@ const UNIT_NODES: Record<Unit, [NodeId, NodeId, NodeId, NodeId, NodeId | null]> 
 /** Fangs and Spear Drill keep their own per-rank damage. */
 const UNIT_DMG: Partial<Record<Unit, number>> = { wolf: NODE_FX.fangsDmg, spear: VANGUARD.dmgPerDrill };
 
+/** One orc kind's summon state: `on` when it marches (always for grunts), and its hp, loot and spawn-rate multipliers. */
 export interface Foe { on: boolean; hp: number; loot: number; spawn: number }
 
 /** Each kind's nodes: [summon (null = always marching), fury, swarm]. */
@@ -84,6 +90,8 @@ const FOE_NODES: Partial<Record<OrcKind, [NodeId | null, NodeId, NodeId]>> = {
 /** A node line's factor at rank r (TB-147): m^r, or 1 + (m − 1) × r when STACKING.add (floored at 0.1 for shrinking lines). */
 const fx = (m: number, r: number): number => (STACKING.add ? Math.max(0.1, 1 + (m - 1) * r) : Math.pow(m, r));
 
+/** Derives Stats from tree levels lv, Heartwood ranks hw, camp levels and the run's path. Path nodes of other paths count as 0.
+ *  Pure apart from returning a new object; gear is not included (see `applyGear`). */
 export function deriveStats(lv: Levels, hw: HwLevels = {}, camp: CampLevels = {}, path: PathId | null = null): Stats {
   // a path node counts only while its path is the run's (TB-193a)
   const L = (id: NodeId): number => { const p = NODE[id].path; return p && p !== path ? 0 : lv[id] ?? 0; };

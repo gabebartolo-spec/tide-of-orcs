@@ -1,3 +1,4 @@
+/** The skill tree canvas: links, nodes, labels and legend, camera pan and zoom, hit tests, selection and buy effects. */
 import { quality, renderScale } from './quality';
 import { BRANCH_COLOR, BRANCH_LABEL, NODE, NODES, NodeId, SkillNode, TREE_VIEW } from '../data/skillTree';
 import { Camera, wholeZoom, centreOn, clampCamera, easeToward, startCamera, panBy, toWorld, wholeCamera, zoomAt } from './camera';
@@ -34,10 +35,10 @@ const lightOf = (n: SkillNode): string => (n.path ? PATH_TINT[n.path].light : BR
 const ringOf = (n: SkillNode): string => (n.path ? PATH_TINT[n.path].colour : BRANCH_COLOR[n.branch]);
 const at = (a: number, c: number, b: number, u: number): number => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * c + u * u * b;
 
-/** Skill tree canvas with pan (drag) and zoom (wheel / pinch). Camera is view state only. */
 /** A touch screen is the primary pointer (a phone), so taps need a fat hit circle and a wobble allowance. */
 const touchScreen = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
+/** Skill tree canvas with pan (drag) and zoom (wheel / pinch). Camera is view state only. */
 export class TreeRenderer {
   private g: CanvasRenderingContext2D;
   selected: NodeId = 'sharp';
@@ -128,6 +129,8 @@ export class TreeRenderer {
     clearTimeout(this.resizeTimer); this.resizeTimer = window.setTimeout(() => this.resize(), QUALITY.resizeSettleMs);
   }
 
+  /** Fit the canvas to its box (in 1080p layout px, TB-143), keeping the framing: the full view refits; otherwise the zoom scales
+   *  with the width (the first resize opens on `startCamera`). */
   resize(): void {
     const r = this.canvas.getBoundingClientRect(); if (!r.width || !r.height) return;
     // Work in 1080p layout px (CSS px ÷ the UI scale, TB-143), so legend, labels and camera framing grow with the window
@@ -311,6 +314,7 @@ export class TreeRenderer {
   }
 
   private legProbe = -1; private legPx = 14; private legGap = 30;
+  /** Paint the tree for state `s` at time `t` (s), first easing the camera toward its target if one is set. */
   draw(s: SimState, t: number): void {
     this.stale = false;
     if (this.target) {

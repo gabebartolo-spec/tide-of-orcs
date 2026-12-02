@@ -2,6 +2,7 @@
 
 export type HwId = 'hw_dawn' | 'hw_wolf' | 'hw_timber' | 'hw_orders' | 'hw_boss'
   | 'hw_find' | 'hw_fortune' | 'hw_satchel' | 'hw_tithe' | 'hw_heirloom' | 'hw_glimmer';
+/** Ranks bought per Heartwood node (absent = 0); saved in meta.hwLevels. */
 export type HwLevels = Partial<Record<HwId, number>>;
 
 /** req: other lines that must reach a rank first (TB-101). */

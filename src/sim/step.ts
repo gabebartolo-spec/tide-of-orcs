@@ -1,3 +1,5 @@
+/** The fixed-step simulation tick (rule 7): wave clock, spawns, boss waves, orcs, the elf's aimed lob, companions, vanguard,
+ *  shots and zones. `step` is called by `GameController.tick` and by the headless balance runner. */
 import { wallX } from './wallLine';
 import { ARROWS, BARRICADE, FIELD, SIM_MISC, VANGUARD, LOB, ORC_WOB, PLAYER, SOURCES, WAVE_LEN, checkpointFor, waveHP, waveInterval, waveLoot, waveSpeedMult } from '../data/balance';
 import { FIREBALL, ORC_FX, ORC_KINDS, ORC_TYPES, OrcKind } from '../data/orcs';
@@ -14,15 +16,16 @@ import { fireballLands, shamanCast, witchCast } from './shaman';
 
 /** Player aim: the pointer's position on the field, or null when the player is not aiming. The elf only shoots while aimed. */
 export interface Inputs { aim: { x: number; y: number } | null }
+/** No aim: the elf holds fire. Used by tests. */
 export const noInputs: Inputs = { aim: null };
 
 const H = FIELD.h, W = FIELD.w, BAR_W = FIELD.barW, ELF_X = FIELD.elfX;
+/** Euclidean distance between two points. */
 const dist = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(ax - bx, ay - by);
 
 /** The spawn row at fraction `f` (0 back, 1 front) of the meadow band orcs march on; boss scripts place their lines with it too. */
 export const spawnRow = (f: number): number => SIM_MISC.spawnTop + f * (H - SIM_MISC.spawnYPad - SIM_MISC.spawnTop);
 
-/** March one orc in from the right edge, at height y (random if omitted). Returns false when the field is full. */
 /** The Hound-Master's call (TB-277): BOSS_FX.houndCall wolf riders spawn level with him, spread either side. */
 function callHounds(s: SimState, o: Orc): void {
   for (let k = 0; k < BOSS_FX.houndCall; k++) {
@@ -31,6 +34,10 @@ function callHounds(s: SimState, o: Orc): void {
   }
 }
 
+/** March one orc in from the right edge, at height y (a random spawn row if omitted), scaled by wave, kind, summon nodes and
+ *  boss tier. Returns the orc, or null when the orc pool is full (`ORC_CAP`); a champion that finds no slot still counts
+ *  off the running boss wave's `left`, so the wave can clear. Draws from `s.rng`. Note: this comment used to say it returns
+ *  false and sat on `callHounds` (F-022). */
 export function spawnOrc(s: SimState, kind: OrcKind, y?: number, champ = false): Orc | null {
   const w = s.run.wave, F = s.stats.foes[kind];
   const o = s.orcs.alloc(); if (!o) { if (champ && s.run.boss) s.run.boss.left--; return null; }
@@ -45,6 +52,8 @@ export function spawnOrc(s: SimState, kind: OrcKind, y?: number, champ = false):
 }
 
 /* ---------- one fixed step ---------- */
+/** Advances the sim by dt seconds with the given aim, pushing events to ev. Does nothing on a fallen run. Mutates s; all
+ *  randomness comes from its seeded rngs. */
 export function step(s: SimState, dt: number, inputs: Inputs, ev: EventBus): void {
   let st = s.stats; const run = s.run; // st is re-read where a kill can recompute the stats (TB-219)
   if (run.fallen) return;

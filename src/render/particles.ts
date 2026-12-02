@@ -16,6 +16,8 @@ interface Txt { x: number; y: number; s: string; c: string; life: number }
 
 const fill = <T>(n: number, make: () => T): T[] => { const a: T[] = []; for (let i = 0; i < n; i++) a.push(make()); return a; };
 
+/** The field's particle, stroke, splat and floating-text pools. A spawn is dropped when its pool is full, except a splat, which
+ *  overwrites the oldest. */
 export class Particles {
   private parts = fill<Part>(VFX.cap.parts, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, c: '', r: 0, ground: 0, g: 0, splat: 0 }));
   private strokes = fill<Stroke>(VFX.cap.strokes, () => ({ kind: 0, x: 0, y: 0, x2: 0, y2: 0, r: 0, a0: 0, a1: 0, c: '', c2: '', w: 0, life: 0, max: 1 }));
@@ -73,6 +75,7 @@ export class Particles {
   arc(x: number, y: number, r: number, ang: number, half: number, c: string, c2: string, w: number, life: number): void {
     const k = this.stroke(0, c, c2, w, life); if (!k) return; k.x = x; k.y = y; k.r = r; k.a0 = ang - half; k.a1 = ang + half;
   }
+  /** A line from (x, y) to (x2, y2) that fades and thins over `life` seconds. */
   line(x: number, y: number, x2: number, y2: number, c: string, w: number, life: number): void {
     const k = this.stroke(1, c, c, w, life); if (!k) return; k.x = x; k.y = y; k.x2 = x2; k.y2 = y2;
   }
@@ -81,11 +84,13 @@ export class Particles {
     const k = this.stroke(2, c, c, w, life); if (!k) return; k.x = x; k.y = y; k.r = r;
   }
 
+  /** Floating text that rises and fades over VFX.textLife; dropped when the text pool is full. */
   text(x: number, y: number, s: string, c: string): void {
     if (this.nt >= this.texts.length) return;
     const t = this.texts[this.nt++]!; t.x = x; t.y = y; t.s = s; t.c = c; t.life = VFX.textLife;
   }
 
+  /** Age and move everything by `dt`; a falling droplet that reaches its ground row leaves a splat. */
   update(dt: number): void {
     const drag = VFX.burst.drag;
     for (let i = this.np - 1; i >= 0; i--) {
@@ -112,6 +117,7 @@ export class Particles {
     g.globalAlpha = 1;
   }
 
+  /** Draw strokes, particles and floating text (splats draw separately in `drawGround`). */
   draw(g: CanvasRenderingContext2D): void {
     for (let i = 0; i < this.ns; i++) {
       const k = this.strokes[i]!, u = k.life / k.max;

@@ -8,6 +8,8 @@ let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node-tool
 export const FPS = 30;
 export const URL = process.env.TIDE_URL ?? 'http://localhost:5270/';
 
+/** Launch headless Chromium at width x height, load the dev build with a fake clock, wait for `window.__tide.field`, then pause the
+ *  clock and install the capture helpers. Returns the browser and page. */
 export async function openGame({ width = 1920, height = 1080 } = {}) {
   const browser = await pw.chromium.launch();
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });

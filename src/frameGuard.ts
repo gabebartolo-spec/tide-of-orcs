@@ -7,6 +7,7 @@ export const ERROR_KEEP = 5;
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const seen = new Set<string>();
 
+/** The page's localStorage, or null when absent or when access throws. */
 function safeStorage(): Store | null { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } }
 
 /** Report a thrown step (first time per tag and message): the console, and the newest `ERROR_KEEP` in storage. */

@@ -1,17 +1,18 @@
+/** Encampment art (TB-188c, docs/plans/elf-encampment.md §1). TB-188k: levels 1-3 draw one image per building and level,
+ *  public/decor/camp/<id><lv>.webp, rendered in Blender with the backdrop's camera, sun and pixel density and its contact shadow
+ *  baked in, at its CAMP_ART rect. Images are 4 px per scene unit, so the canvas only ever downsamples them. Level 0 draws its plot image the same way (CAMP_ART0, TB-188m). Until an image has loaded
+ *  a building draws the palette-token vector placeholder, painted once per scale to an offscreen canvas. */
 import { BuildingId } from '../data/camp';
 import { CAMP_ART, CAMP_ART0, CAMP_DECOR_ART, CAMP_SPOTS, CampDecorId } from '../data/presentation';
 import { campLayers } from './campDecor';
 import { P } from './palette';
 
-/** Encampment art (TB-188c, docs/plans/elf-encampment.md §1). TB-188k: levels 1-3 draw one image per building and level,
- *  public/decor/camp/<id><lv>.webp, rendered in Blender with the backdrop's camera, sun and pixel density and its contact shadow
- *  baked in, at its CAMP_ART rect. Images are 4 px per scene unit, so the canvas only ever downsamples them. Level 0 draws its plot image the same way (CAMP_ART0, TB-188m). Until an image has loaded
- *  a building draws the palette-token vector placeholder, painted once per scale to an offscreen canvas. */
-
 type Ctx = CanvasRenderingContext2D;
 /** Margin round each footprint in field units, for the banner and glow that reach past it. */
 const PAD = 8;
 const imgs = new Map<string, HTMLImageElement | null>();
+/** The camp image public/decor/camp/<key>.webp, cached by key: null until it has loaded (the first call starts the load), and
+ *  always null where `Image` does not exist (tests). */
 export function img(key: string): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   if (!imgs.has(key)) {
@@ -21,6 +22,7 @@ export function img(key: string): HTMLImageElement | null {
   return imgs.get(key) ?? null;
 }
 
+/** Draws the camp buildings and earned decor, from their images or, until those load, from cached vector placeholders. */
 export class CampArt {
   private cache = new Map<string, HTMLCanvasElement>();
   private scale = 0;

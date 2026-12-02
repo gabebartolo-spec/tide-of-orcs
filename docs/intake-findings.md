@@ -27,6 +27,12 @@ until triaged.
 | F-015 | BACKLOG TB-193h cites `meshy_output/rectify_sigils.py`, which was never committed | Low | docs | open | intake:existing-docs |
 | F-016 | QA-CHECKLIST D3 expects the boss button at wave 10; boss waves unlock every 25 | Low | docs | open | intake:existing-docs |
 | F-017 | The encampment plan gives a 160-particle camp life pool and names constants the code no longer has | Low | docs | open | intake:existing-docs |
+| F-018 | The `Save` type comment says the v1 save had the current shape | Low | code comments | open | intake:document-codebase |
+| F-019 | Orc and SimState comments name fields that don't exist (Kiln burn timer, Last Knife mark, Starfall state) | Low | code comments | open | intake:document-codebase |
+| F-020 | Comments claim a passive bonus from total Heartwood; no stat reads it | Low | code comments | open | intake:document-codebase |
+| F-021 | The `fireballCast` event comment says fireballs are render and audio only; they deal damage | Low | code comments | open | intake:document-codebase |
+| F-022 | Five comments misstate a return value or effect (spawnOrc, earn, setTitle, LootFilter, Ceremony.burning) | Low | code comments | open | intake:document-codebase |
+| F-023 | Literal numbers in sim code, against CLAUDE.md rule 3 | Low | code | open | intake:document-codebase |
 
 ## Open questions
 
@@ -216,6 +222,66 @@ until triaged.
 - **Recommendation:** Update the plan, or mark §1 as history.
 - **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
 - **Tests:** none: doc drift, nothing to run; evidence: `grep -rn "CAMP_LV_SCALE\|l3H\|cap: 120" src`
+
+### F-018 The `Save` type comment says the v1 save had the current shape
+- **Severity:** Low (code comments). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/save/schema.ts::Save`
+- **What:** The comment on `Save` said version 1 had the same shape as the current save. Versions 2 to 18 each added or moved fields, and `src/save/migrate.ts::migrations` holds one step per version.
+- **Impact:** A reader writing a migration or a fixture could assume an old save needs no conversion.
+- **Recommendation:** Drop the claim from the comment (the docstring pass already notes it).
+- **Surfaced in:** code comment only; no doc repeats it
+- **Tests:** none: comment drift, nothing to run; evidence: `grep -n "^  [0-9]*:" src/save/migrate.ts`
+
+### F-019 Orc and SimState comments name fields that don't exist
+- **Severity:** Low (code comments). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/state.ts::Orc`, `src/sim/state.ts::SimState`
+- **What:** A comment in `Orc` described a Heart of the Kiln burn timer and a Last Knife mark timer, and a comment in `SimState` described run-only Starfall state (starlight toward it, a cooldown). Neither type has those fields; Heart of the Kiln reads the orc's `burn` timer.
+- **Impact:** A reader looks for state that is gone, or adds a field the comment implies already exists.
+- **Recommendation:** Delete the stale comment lines.
+- **Surfaced in:** code comment only; no doc repeats it
+- **Tests:** none: comment drift, nothing to run; evidence: `git show fc1985c:src/sim/state.ts | grep -n "Kiln\|Starfall"`
+
+### F-020 Comments claim a passive bonus from total Heartwood
+- **Severity:** Low (code comments). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/heartwood.ts::hwSpent`, `src/sim/stats.ts::Stats`
+- **What:** The `hwSpent` comment said a passive Heartwood bonus counts all Heartwood earned, and the `Stats` comment said stats derive from "levels + heartwood". `deriveStats` takes run levels, Heartwood tree ranks and camp levels; it never reads `meta.heartwood`. The `MetaState` comment already says there is no passive bonus since P-142.
+- **Impact:** Two comments contradict a third; a reader tuning Heartwood could expect banked Heartwood to raise stats.
+- **Recommendation:** Align both comments with `MetaState`.
+- **Surfaced in:** code comment only; no doc repeats it
+- **Tests:** none: comment drift, nothing to run; evidence: `grep -n "heartwood" src/sim/stats.ts`
+
+### F-021 The `fireballCast` comment says fireballs are render and audio only
+- **Severity:** Low (code comments). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/events.ts::SimEvent`
+- **What:** The `fireballCast` variant's comment said the fireball is "render and audio only until TB-087 gives it damage". TB-087 is in: `src/sim/shaman.ts::fireballLands` deals the damage when the fireball lands.
+- **Impact:** A reader may think shaman fireballs are cosmetic.
+- **Recommendation:** Reword the comment.
+- **Surfaced in:** code comment only; no doc repeats it
+- **Tests:** none: comment drift, nothing to run; evidence: `grep -n "fireballLands" src/sim/shaman.ts`
+
+### F-022 Comments that misstate a return value or effect
+- **Severity:** Low (code comments). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/step.ts::spawnOrc`, `src/sim/achievements.ts::earn`, `src/sim/achievements.ts::setTitle`, `src/data/loot.ts::LootFilter`, `src/render/ceremony.ts::Ceremony`
+- **What:** `spawnOrc`'s comment said it returns false when full (it returns null) and sat on `callHounds`. `earn` was said to return whether the achievement was new; it returns nothing. `setTitle` was said to return whether the title changed; it returns true when the title is already worn. `LootFilter` was said to salvage into starlight and Glimmer; `pickUp` gives Glimmer only. `Ceremony.burning` was described as "0..1"; it is a boolean.
+- **Impact:** A caller that trusts the comment checks the wrong value.
+- **Recommendation:** Correct each comment (the docstring pass notes each one).
+- **Surfaced in:** code comment only; no doc repeats it
+- **Tests:** none: comment drift, nothing to run; evidence: `grep -n "export function earn\|export function setTitle" src/sim/achievements.ts`
+
+### F-023 Literal numbers in sim code
+- **Severity:** Low (code). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/vanguard.ts::hurtVanguard`, `src/sim/vanguard.ts::placeVanguard`, `src/sim/state.ts::createState`
+- **What:** CLAUDE.md rule 3 says every number lives in `src/data/` or BALANCE.md formulas. `hurtVanguard` sets a 0.12 s hit flash, `placeVanguard` starts a vanguard at `wallX - FIELD.barW + 10`, and `createState` sizes the shot pool at 600 and places the wolf, hawk and fox at literal posts (260, 300, 100, +60).
+- **Impact:** These numbers can't be tuned from data, and a reader of `src/data/` won't find them.
+- **Recommendation:** Move them into `src/data/balance.ts` (VANGUARD, a pool-size constant, companion start posts).
+- **Surfaced in:** code comment only; no doc repeats it
+- **Tests:** none: no behaviour to characterize, the numbers are the evidence; evidence: `grep -n "600\|260\|0.12\|+ 10" src/sim/state.ts src/sim/vanguard.ts`
 
 ## Test coverage
 

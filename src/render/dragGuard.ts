@@ -5,6 +5,7 @@ export class DragGuard {
   private flag = false;
   /** True once the press travelled past `limit` px or a pinch began; stays true until the next press. */
   get dragged(): boolean { return this.flag; }
+  /** A new press: clears the travel and the drag flag. */
   press(): void { this.moved = 0; this.flag = false; }
   /** Add pointer travel in layout px; returns whether this gesture is now a drag. */
   move(dx: number, dy: number, limit: number): boolean {
@@ -16,5 +17,6 @@ export class DragGuard {
   travel(dx: number, dy: number): void { this.moved += Math.hypot(dx, dy); }
   /** Call once the release click has had its chance (next task after pointerup): hover hit tests work again. */
   settle(): void { this.flag = false; }
+  /** A pinch began: this gesture is a drag. */
   pinch(): void { this.flag = true; }
 }

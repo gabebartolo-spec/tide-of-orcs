@@ -12,6 +12,7 @@ export interface Anim { image: string; frames: [number, number, number, number][
 export interface Atlas { images: string[]; anims: Record<string, Anim> }
 
 export const ATLAS_URL = 'sprites/atlas.json';
+/** Which loop an actor sprite plays. */
 export type ActorState = 'walk' | 'attack' | 'idle';
 
 /** Frame index for an animation at time t (seconds), looping. */
@@ -60,6 +61,8 @@ export function halveAtlas(a: Atlas): Atlas {
   return { images: a.images, anims };
 }
 
+/** The sprite atlas: loads it and its sheets (half size on the phone tier), and draws actor frames with tint, flash, glow and night
+ *  shading. Until it loads, callers draw their vector stand-ins. */
 export class Sprites {
   private atlas: Atlas | null = null;
   /** Every anim the atlas lists, loaded or not, and where its sheets live; `want` loads an on-demand sheet from it. */

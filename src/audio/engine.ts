@@ -3,6 +3,8 @@ import { AMBIENT, AUDIO, BOSS_BED, Bed, CUES, Cue, MUSIC, cueFiles, cueFor, next
 import type { SimEvent } from '../sim/events';
 import { quality } from '../render/quality';
 
+/** Owns the AudioContext and its gain graph (master, ambient, music beds), loads the cue files and plays cues from sim events.
+ *  Nothing sounds until `unlock` runs from a user gesture. */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -79,6 +81,7 @@ export class AudioEngine {
     if (fromStart) el.currentTime = 0;
     void el.play().catch(() => { /* blocked or missing file: stay silent */ });
   }
+  /** Pause the streamed bed `name` after `afterSecs` (once its fade has run). */
   private halt(name: string, afterSecs: number): void {
     const el = this.streams.get(name); if (!el) return;
     setTimeout(() => el.pause(), afterSecs * 1000);
@@ -86,10 +89,14 @@ export class AudioEngine {
 
   /** The page went to the background (TB-218): stop the audio clock and the output. */
   suspend(): void { if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend(); }
+  /** Resume a suspended context (tab shown again). */
   resume(): void { if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume(); }
 
+  /** Set the master gain; kept for when the context is built. */
   setVolume(v: number): void { this.volume = v; if (this.ctx) this.master.gain.value = v; }
 
+  /** Play the cue and voice for each sim event; a replant swaps the music bed and ends any boss track, a boss wave starts it, and a
+   *  boss end or game reset ends it. */
   consume(events: SimEvent[]): void {
     for (const e of events) {
       if (e.t === 'replant') { this.endBoss(); this.swapBed(); }
@@ -123,6 +130,7 @@ export class AudioEngine {
     this.ramp(this.beds.get(this.bed)!.gain, 0, AUDIO.bossFade);
   }
 
+  /** Fade the boss track out and the current bed back in. */
   private endBoss(): void {
     this.bossPending = false;
     if (this.bossStreamed && this.ctx) {
@@ -146,6 +154,9 @@ export class AudioEngine {
     this.bed = next;
   }
 
+  /** Play one take of `cue` (never the same take twice running where it has several) with a little pitch and gain spread, and duck
+   *  the ambient and music beds for cues marked `duck`. Skipped while the context is not running, before the cue has loaded, or within
+   *  the cue's `gap` of its last play. */
   play(cue: Cue): void {
     const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
     const takes = this.takes.get(cue); if (!takes || !takes.length) return;

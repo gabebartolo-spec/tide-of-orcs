@@ -1,3 +1,4 @@
+/** The wall's visible damage: stage, debris, dust and breach flames. Render only. */
 import { WALL_ART, WALL_DAMAGE as D } from '../data/presentation';
 import { P } from './palette';
 import { Particles } from './particles';

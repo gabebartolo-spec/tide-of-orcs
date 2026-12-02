@@ -1,7 +1,9 @@
+/** Touch and pen aiming (TB-218): where the aim circle sits for a contact, and which presses may start an aim. */
 import { TOUCH } from '../data/touch';
 
 /** Where the aim circle goes for a touch or pen contact (TB-218 I2, I3). Client px in, client px out. */
 export interface FieldRect { left: number; top: number; right: number; bottom: number }
+/** The safe-area insets in client px (main.ts reads them from a probe element's padding). */
 export interface Insets { left: number; right: number; bottom: number }
 
 /** The lift above the contact: full lift, fading to 0 over the last `liftFadeRem` above the field's bottom edge. */

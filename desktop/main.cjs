@@ -14,6 +14,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
+/** Serve dist/ over app://tide: a path that escapes dist/ answers 403, a missing file 404. */
 function serve() {
   protocol.handle('app', (req) => {
     const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '') || 'index.html';
@@ -24,6 +25,8 @@ function serve() {
   });
 }
 
+/** Open the game window (1280x800, minimum 960x600) on app://tide/index.html; external links open in the system browser and any
+ *  navigation off the app origin is blocked. */
 function open() {
   const win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 960, minHeight: 600,

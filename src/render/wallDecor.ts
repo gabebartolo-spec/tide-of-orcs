@@ -1,11 +1,13 @@
+/** Wall cosmetics (TB-250): which banners, lanterns and skulls the player has earned, and where their sprites stand on the drawn wall. */
 import { ACHIEVEMENTS } from '../data/achievements';
 import { WALL_BANNERS, WALL_DECOR_ART, WALL_PROPS, WALL_SPOTS, WallDecorId } from '../data/presentation';
 import type { PlacedWall } from './wallArt';
 
-/** Wall cosmetics (TB-250): which banners, lanterns and skulls the player has earned, and where their sprites stand on the drawn wall. */
-
+/** A wall banner id (a key of WALL_BANNERS.spot). */
 export type WallBannerId = keyof typeof WALL_BANNERS.spot;
+/** A lantern or skull prop id. */
 export type WallPropId = keyof typeof WALL_PROPS;
+/** Any wall cosmetic: a banner or a prop. */
 export type WallCosmeticId = WallBannerId | WallPropId;
 const COSMETIC_OF = new Map<string, WallCosmeticId>();
 for (const a of ACHIEVEMENTS) if (a.cosmetic && (a.cosmetic in WALL_BANNERS.spot || a.cosmetic in WALL_PROPS)) COSMETIC_OF.set(a.id, a.cosmetic as WallCosmeticId);

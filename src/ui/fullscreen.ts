@@ -4,8 +4,10 @@ const KEY = 'tide.fullscreen';  // 'off' once the player leaves fullscreen by th
 const read = (): string | null => { try { return localStorage.getItem(KEY); } catch { return null; } };
 const write = (v: string): void => { try { localStorage.setItem(KEY, v); } catch { /* storage blocked: preference lasts this page only */ } };
 
+/** Whether the page is fullscreen. */
 export const isFullscreen = (): boolean => !!document.fullscreenElement;
 
+/** Ask for fullscreen and then a landscape lock; refusal is ignored. Does nothing without the API or when already fullscreen. */
 export function enterFullscreen(): void {
   const el = document.documentElement;
   if (!el.requestFullscreen || document.fullscreenElement) return;
@@ -14,6 +16,7 @@ export function enterFullscreen(): void {
     .catch(() => { /* refused or unsupported */ });
 }
 
+/** Leave fullscreen and release the orientation lock; errors are ignored. */
 export function exitFullscreen(): void {
   try { screen.orientation?.unlock?.(); } catch { /* not locked */ }
   document.exitFullscreen?.().catch(() => {});

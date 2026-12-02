@@ -6,10 +6,12 @@ import { Rng } from './rng';
 import { Stats } from './stats';
 import { PathId } from '../data/paths';
 
+/** Each orc kind's loot tier: it raises drop chance and shifts rarity weights. Bosses (5) always drop. */
 export const LOOT_TIER: Record<OrcKind, number> = { grunt: 1, runner: 2, brute: 3, elite: 4, berserker: 4, wolfrider: 4, shaman: 4, drummer: 4, boss: 5 };
 /** bump: rarity steps added after the roll (Boss Hoard), never past legendary. has: which affixes may roll (default all). */
 /** path: the run's chosen path; its set and mythic join the pools, other paths' never drop (TB-193a). */
 export interface LootMods { itemFind: number; luck: number; bump?: number; has?: AffixFilter; path?: PathId | null }
+/** A predicate that says whether an affix may roll. */
 export type AffixFilter = (a: AffixDef) => boolean;
 
 const OWNS: Record<Feature, (st: Stats) => boolean> = {
@@ -20,9 +22,12 @@ const OWNS: Record<Feature, (st: Stats) => boolean> = {
 };
 /** Gate (TB-114): an affix rolls only while the player owns the feature it scales. */
 export const ownedAffixes = (st: Stats): AffixFilter => (a) => { const f = AFFIX_NEEDS[a.id] ?? a.arrow; return !f || OWNS[f](st); };
+/** The default filter: every affix may roll. */
 const ALL: AffixFilter = () => true;
 
+/** Chance that a non-boss kill drops an item: DROP.base × tier^tierExp × (1 + itemFind), capped at DROP.cap. */
 export const dropChance = (tier: number, itemFind: number): number => Math.min(DROP.cap, DROP.base * tier ** DROP.tierExp * (1 + itemFind));
+/** A drop's item level: the wave, capped at DROP.ilvlCap plus DROP.ilvlPerPrestige per prestige. */
 export const itemLevel = (wave: number, prestiges: number): number => Math.min(wave, DROP.ilvlCap + DROP.ilvlPerPrestige * prestiges);
 
 /** Shifted rarity weights. Bosses use the boss column and add legendary pity. */
@@ -38,8 +43,11 @@ export function rarityWeights(tier: number, luck: number, prestiges: number, bos
   return out;
 }
 
+/** A uniformly random element of xs (one rng draw). xs must be non-empty, or the result is undefined. */
 function pick<T>(rng: Rng, xs: readonly T[]): T { return xs[Math.floor(rng.next() * xs.length)]!; }
 
+/** Picks a rarity by weight (one rng draw). Zero-weight rarities never return; if rounding leaves the loop, the highest rarity
+ *  with weight wins, or 'rare' when all are zero. */
 export function rollRarity(rng: Rng, w: Record<Rarity, number>): Rarity {
   const total = RARITIES.reduce((a, r) => a + w[r], 0);
   let x = rng.next() * total;
@@ -52,9 +60,12 @@ const affixPool = (chosen: AffixDef[], has: AffixFilter): AffixDef[] => {
   const arrows = chosen.filter((a) => a.arrow);
   return AFFIXES.filter((a) => has(a) && !chosen.includes(a) && (!a.arrow || (arrows.length < 2 && (!arrows[0] || arrows[0].arrow === a.arrow))));
 };
+/** A rolled affix value: uniform in [min, max], scaled by item level, rounded to 4 decimals. */
 const rollValue = (rng: Rng, a: AffixDef, ilvl: number): Item['affixes'][number] =>
   ({ id: a.id, value: Math.round((a.min + (a.max - a.min) * rng.next()) * affixScale(ilvl) * 1e4) / 1e4 });
 
+/** Rolls n distinct affixes that pass `has` and the arrow rule (`affixPool`), with values scaled to ilvl. The pool is assumed
+ *  to hold at least n: 12 affixes are never gated and rarities ask for at most 4. */
 export function rollAffixes(rng: Rng, n: number, ilvl: number, has: AffixFilter = ALL): Item['affixes'] {
   const chosen: AffixDef[] = [];
   while (chosen.length < n) chosen.push(pick(rng, affixPool(chosen, has)));

@@ -38,6 +38,10 @@ function loadState(seed: number, save: Save): SimState {
   return s;
 }
 
+/** The UI's single entry to the sim (ARCHITECTURE.md): owns SimState, the event bus, settings and the buffered loot log, and
+ *  exposes one method per intent. Intents return whether anything changed; most save on success. Constructed once by
+ *  `main.ts`. The constructor reads and loads the stored save; a save that migrates but fails to load is backed up and
+ *  writes stay blocked (`storage.ts::markLoadFailed`), and the game starts fresh. */
 export class GameController {
   state: SimState;
   readonly events = new EventBus();
@@ -58,23 +62,27 @@ export class GameController {
     this.announce(sweepAchievements(this.state));
   }
 
+  /** Runs one fixed sim step of dt seconds with the current aim (or the latched press). A fallen run gets no aim. */
   tick(dt: number): void {
     const inputs: Inputs = { aim: this.state.run.fallen ? null : this.aim ?? this.latch };
     this.latch = null;
     step(this.state, dt, inputs, this.events);
   }
 
+  /** Aims at (x, y) in logical field coordinates and latches it, so the next tick sees it even if cleared before then. */
   setAim(x: number, y: number): void { this.aim = this.latch = { x, y }; }
   /** The finger lifted: aim ends, but a press no tick has seen yet is still honoured once. */
   clearAim(): void { this.aim = null; }
   /** Aim ends at once, with no latch: a cancelled touch, a blurred window, a hidden page. */
   dropAim(): void { this.aim = this.latch = null; }
+  /** Buys one rank of skill node id (only while the run is fallen; `sim/tree.ts::canBuy`). Does not save. */
   buy(id: NodeId): boolean { return buy(this.state, this.events, id); }
   /** Tooltip plate preview (TB-195c): the stats now and with one more rank of id. Read-only. */
   previewNode(id: NodeId): { now: Stats; next: Stats } {
     const s = this.state, lv = { ...s.run.levels, [id]: (s.run.levels[id] ?? 0) + 1 };
     return { now: s.stats, next: applyGear(deriveStats(lv, s.meta.hwLevels, s.meta.camp.levels, s.run.path ?? null), s.meta.loot) };
   }
+  /** Buys one rank of Heartwood node id (only while the run is fallen); saves on success. */
   buyHw(id: HwId): boolean { const ok = buyHw(this.state, this.events, id); if (ok) this.save(); return ok; }
   /** Encampment intent (TB-188a): raise a building one level; saves on success. */
   upgradeBuilding(id: BuildingId): boolean { const ok = upgradeBuilding(this.state, this.events, id); if (ok) this.save(); return ok; }
@@ -87,8 +95,13 @@ export class GameController {
     if (now > tiers) this.logLoot('set', { tiers: now, ...(set ? { set } : {}) });
     this.save(); return ok;
   }
+  /** Salvages item uid for Glimmer (not worn, not locked); on success pushes `salvage` and saves. The loot record logged first
+   *  is withdrawn when it fails. */
   salvageItem(uid: string): boolean { this.logItem('salvage', uid); const ok = salvage(this.state.meta.loot, uid, this.state.stats); if (ok) { this.events.push({ t: 'salvage' }); this.save(); } else this.lootLog.pop(); return ok; }
+  /** Names or un-names worn item uid as the heirloom; saves on success. */
   heirloomItem(uid: string): boolean { const ok = toggleHeirloom(this.state.meta.loot, uid); if (ok) this.save(); return ok; }
+  /** Rerolls affix i of worn item uid for Glimmer, from owned-feature affixes only; on success recomputes Stats, logs it,
+   *  pushes `reroll` and saves. */
   rerollItem(uid: string, i: number): boolean { const s = this.state, ok = reroll(s.meta.loot, uid, i, s.lootRng, s.stats.rerollMult, ownedAffixes(s.stats)); if (ok) { recompute(s); this.logItem('reroll', uid, { affix: i }); this.events.push({ t: 'reroll' }); this.save(); } return ok; }
 
   /** Feed each frame's drained sim events (main loop): drops become loot telemetry; achievement checks run (TB-249). */
@@ -106,28 +119,46 @@ export class GameController {
   setTitle(id: string | null): boolean { const ok = setTitle(this.state, id); if (ok) this.save(); return ok; }
   /** Wear an earned cosmetic in its slot, or clear the slot (TB-250). */
   wearCosmetic(slot: CosmeticSlot, id: CosmeticId | null): boolean { const ok = wearCosmetic(this.state, slot, id); if (ok) this.save(); return ok; }
+  /** Buffers one loot telemetry record, stamped with the current wave and minutes since this browser's first loot event. */
   private logLoot(kind: LootKind, extra: Partial<LootRecord>): void { const now = Date.now(); this.lootLog.push(lootRecord(this.state, kind, extra, now, lootStart(now))); }
+  /** Buffers a loot record describing item uid (rarity, slot, base, set) plus `extra`; an unknown uid logs without item fields. */
   private logItem(kind: LootKind, uid: string, extra: Partial<LootRecord> = {}): void {
     const it = this.state.meta.loot.items.find((i) => i.uid === uid);
     this.logLoot(kind, { ...(it ? { rarity: it.rarity, slot: it.slot, base: it.base, ...(it.set ? { set: it.set } : {}) } : {}), ...extra });
   }
+  /** Toggles the lock on item uid; saves on success. */
   lockItem(uid: string): boolean { const ok = toggleLock(this.state.meta.loot, uid); if (ok) this.save(); return ok; }
+  /** Sets the minimum rarity kept on pick-up; saves when it changed. */
   setLootFilter(r: Rarity): boolean { const ok = setFilter(this.state.meta.loot, r); if (ok) this.save(); return ok; }
+  /** Starts a ready boss wave (`sim/boss.ts::summonBoss`). Does not save. */
   summonBoss(): boolean { return summonBoss(this.state, this.events); }
   /** Preview intent (TB-127): loose a shaman's fireball from (sx, sy) onto (tx, ty). In play the shaman casts it itself (`sim/shaman.ts`, TB-087). */
   castFireball(sx: number, sy: number, tx: number, ty: number): void { castFireball(this.state, this.events, sx, sy, tx, ty); }
+  /** Whether a voluntary replant is open: the run stands at wave 12 or later. */
   canPullBack(): boolean { return canPullBack(this.state); }
+  /** Ends the standing run by choice (as a fall, `chosen: true`). Does not save. */
   pullBack(): boolean { return pullBack(this.state, this.events); }
+  /** Whether Replant is open: the run has fallen, or reached wave 12. */
   canReplant(): boolean { return canReplant(this.state); }
   /** Specialisation path (TB-193a): picked on the Replant screen, carried into the next run. */
   choosePath(path: PathId | null): boolean { const ok = choosePath(this.state, path); if (ok) { this.events.push({ t: 'pathChosen', path }); this.save(); } return ok; }
+  /** Replants: records the finished run's telemetry, starts the next run at boss tier `tier` (the highest unlocked by default)
+   *  on `path` (the current path by default), and saves. Returns the Heartwood paid (0, see `sim/prestige.ts::gain`), or 0 when
+   *  Replant is not open. */
   replant(tier?: number, path?: PathId | null): number { if (!canReplant(this.state)) return 0; const rec = runRecord(this.state, gain()); const hw = replant(this.state, this.events, tier, path === undefined ? this.state.run.path ?? null : path); appendTelemetry({ ...rec, heartwoodGained: hw, heartwoodTotal: this.state.meta.heartwood }); this.save(); return hw; }
   /** Finished-run records as an export file (TB-070). */
   telemetry(): { json: string; runs: number; loot: number } { this.save(); const runs = readTelemetry(), loot = readLoot(); return { json: telemetryJson(runs, undefined, loot), runs: runs.length, loot: loot.length }; }
 
+  /** The current game as a save object; run and meta are the live objects, not copies. */
   toSave(): Save { return { version: CURRENT_VERSION, savedAt: Date.now(), run: this.state.run, meta: this.state.meta, settings: this.settings }; }
+  /** Flushes the buffered loot log to telemetry, then writes the save. Returns false when the write is blocked (failed load) or
+   *  storage throws. The loot log is flushed either way. */
   save(): boolean { appendLoot(this.lootLog); this.lootLog = []; return writeSave(this.toSave()); }
+  /** The current game as an export string (base64 JSON). */
   exportSave(): string { return exportSave(this.toSave()); }
+  /** Replaces the game with an imported save: decodes, migrates and loads it, clears the load-failed block, saves and sweeps
+   *  achievements. Throws (leaving the current game in place) when the string does not decode or migrate, or the save fails to
+   *  load. */
   importSave(str: string): void {
     const s = importSave(str);
     this.state = loadState(clockSeed(), s); this.reset();

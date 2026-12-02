@@ -1,3 +1,4 @@
+/** Render-side position interpolation between sim steps (TB-194). */
 import { INTERP } from '../data/presentation';
 import { SimState } from '../sim/state';
 

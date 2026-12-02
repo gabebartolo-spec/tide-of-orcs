@@ -26,9 +26,11 @@ export interface AchRun {
   /** The wall fell under 1% since the last wave; the field held ORC_CAP orcs since the last wave. */
   plank: boolean; crowd: boolean;
 }
+/** Run tallies for a run that starts at wave `from` (1 unless a checkpoint start), everything else zero or false. */
 export const freshAchRun = (from = 1): AchRun => ({ from, hit: false, bossHit: false, rooted: false, bosses: 0, thorns: 0, champKills: 0,
   waveKills: 0, waveShatter: 0, waveLegends: 0, waveLoosed: false, waveWhole: false, plank: false, crowd: false });
 
+/** The lifetime counters kept in meta.ach.n. */
 export type AchCount = 'boss' | 'wolf' | 'unhorsed' | 'salvage' | 'reroll' | 'heirloom';
 /** Kept for good (meta.ach, v17; `worn` v18). */
 export interface AchMeta {
@@ -44,10 +46,12 @@ export interface AchMeta {
   /** The worn cosmetic in each slot (TB-250); an empty slot wears the default look. */
   worn: Partial<Record<CosmeticSlot, CosmeticId>>;
 }
+/** Achievement meta for a new game: nothing earned, no title, no tallies, nothing worn. */
 export const freshAchMeta = (): AchMeta => ({ earned: [], title: null, n: {}, kinds: [], mythics: [], bosses: [], tierAt: 0, worn: {} });
 
 /** Kills by one strike, waiting for the strike's closing event (`impact`, `storm`, `treantStamp`). Not saved. */
 export interface AchPending { lob: number; storm: number; treant: number }
+/** No strike pending: all per-strike kill counts at zero. */
 export const freshAchPending = (): AchPending => ({ lob: 0, storm: 0, treant: 0 });
 
 const BRANCH_ACH: Readonly<Record<Branch, string>> = { Bow: 'branch_bow', Companions: 'branch_companions', Armoury: 'branch_armoury',
@@ -55,19 +59,24 @@ const BRANCH_ACH: Readonly<Record<Branch, string>> = { Bow: 'branch_bow', Compan
 const CAMP_ACH: Readonly<Record<BuildingId, string>> = { bowyer: 'camp_bowyer', forge: 'camp_forge', kitchen: 'camp_kitchen', training: 'camp_training' };
 const SUMMONS = ['runners', 'brutes', 'elites', 'berserkers', 'wolfriders', 'shamans', 'drummers'] as const;
 const TREE = NODES.filter((n) => !n.path);
+/** Achievement id of a set: `set_` plus the set id with hyphens as underscores. */
 const setAch = (setId: string): string => `set_${setId.replace(/-/g, '_')}`;
 const SET_ACH = SETS.map((x) => setAch(x.id));
 const LEGEND = new Set(['legendary', 'mythic']);
 const SET_SIZE = 6;
 
-/** Award id once; returns whether it was new. */
+/** Award id once: a known id not yet earned joins meta.ach.earned and is pushed to `out`. Returns nothing; the comment used to
+ *  say it returns whether it was new (F-022). */
 function earn(s: SimState, id: string, out: string[]): void {
   const a = s.meta.ach;
   if (!ACH[id] || a.earned.includes(id)) return;
   a.earned.push(id); out.push(id);
 }
+/** Adds `by` to the lifetime tally k in meta.ach.n and returns the new total. */
 const bump = (s: SimState, k: AchCount, by = 1): number => (s.meta.ach.n[k] = (s.meta.ach.n[k] ?? 0) + by);
+/** Whether the run holds at least one rank of skill node id. */
 const owns = (s: SimState, id: string): boolean => (s.run.levels[id as keyof typeof s.run.levels] ?? 0) > 0;
+/** Earns every achievement in `table` whose threshold v has reached. */
 const thresholds = (s: SimState, table: Readonly<Record<string, number>>, v: number, out: string[]): void => {
   for (const [id, n] of Object.entries(table)) if (v >= n) earn(s, id, out);
 };
@@ -232,7 +241,8 @@ export function wearCosmetic(s: SimState, slot: CosmeticSlot, id: CosmeticId | n
   return true;
 }
 
-/** Wear an earned title (or none). Returns whether it changed. */
+/** Wear an earned title (or none). Returns false when id is not an earned title; otherwise true, even when that title was
+ *  already worn (the comment used to say it returns whether it changed) (F-022). */
 export function setTitle(s: SimState, id: string | null): boolean {
   if (id !== null && (!s.meta.ach.earned.includes(id) || !ACH[id]?.title)) return false;
   s.meta.ach.title = id; return true;

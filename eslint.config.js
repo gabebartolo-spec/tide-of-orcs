@@ -1,3 +1,5 @@
+/** ESLint config: the recommended JS and typescript-eslint rules; src/sim and src/data may not use the `Date` global (sim takes
+ *  time in, never reads the clock). dist, node_modules and docs are ignored. */
 import js from '@eslint/js';
 import ts from 'typescript-eslint';
 export default ts.config(

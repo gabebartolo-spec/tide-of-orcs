@@ -80,6 +80,7 @@ if (forced) {
   l.items.push({ uid, base: 'forced', slot: forced.slot, rarity: 'mythic', ilvl: DROP.ilvlCap, mythic: forced.id, locked: true, affixes: rollAffixes(s.lootRng, RARITY.affixes.mythic, DROP.ilvlCap) });
   l.equipped[forced.slot] = uid;
 }
+/** --mythic: put the forced mythic back on if something replaced it. */
 const keepForced = () => { if (forced) { const it = s.meta.loot.items.find((x) => x.mythic === forced.id && x.base === 'forced')!; if (s.meta.loot.equipped[it.slot] !== it.uid) { s.meta.loot.equipped[it.slot] = it.uid; recompute(s); } } };
 /** --reroll: lowest affix on the cheapest worn item first, while Glimmer lasts. Results are kept even when worse, as in play. */
 function rerollWorn(): void {
@@ -107,10 +108,10 @@ function frontAim(st: SimState): { x: number; y: number } | null {
 /** Loot milestones: rarity → "run r, min m, boss b"; the first 6-piece set; bosses fought. */
 const firsts: Record<string, string> = {}; let bosses = 0, firstDrop = '-', firstSix = '-';
 const at = (i: number) => (i * STEP / 60).toFixed(1);
-/** Wave the current run falls at with the worn gear changed by `strip`, played on from a copy with no more buys (bosses skipped).
- *  Starlight over a window was useless here: kills are capped by spawns, so gear barely moved it. */
 const snap = () => ({ run: structuredClone(s.run), meta: structuredClone(s.meta), tick: s.tick });
 let runStart = snap();
+/** Wave the current run falls at with the worn gear changed by `strip`, played on from a copy with no more buys (bosses skipped).
+ *  Starlight over a window was useless here: kills are capped by spawns, so gear barely moved it. */
 function gearTrial(strip: (l: SimState['meta']['loot']) => void): number {
   // replay the last run from its start (TB-128): the end-of-sim state is often a half-broken wall that falls whatever the gear
   const meta = structuredClone(runStart.meta); meta.loot = structuredClone(s.meta.loot); strip(meta.loot);
@@ -139,6 +140,7 @@ let clearedRun = clearedRunInit;
  * Each trial replants a copy of the fallen run and meta (the next run), with greedy rallying and no other buys.
  */
 const DPS = { lookahead: 120, candidates: 6 } as const;
+/** Starlight earned over DPS.lookahead seconds of the next run on a copy of the state, after buying `buyId` (or nothing) and replanting. */
 function trial(buyId: NodeId | null): number {
   const t = createState(seed * 7919 + s.tick, structuredClone(s.run), structuredClone(s.meta)), bus = new EventBus();
   if (buyId) buy(t, bus, buyId);
@@ -147,6 +149,7 @@ function trial(buyId: NodeId | null): number {
   for (let i = 0; i < n && !t.run.fallen; i++) { step(t, STEP, { aim: frontAim(t) }, bus); bus.drain(); }
   return t.run.earned - e0;
 }
+/** The dps policy's pick: among the DPS.candidates cheapest buyable nodes, the best starlight gain per cost over `trial`, else the cheapest. */
 function dpsChoose(): NodeId | null {
   const opts = NODES.filter((n) => canBuy(s, n)).sort((a, b) => costOf(s, a) - costOf(s, b)).slice(0, DPS.candidates);
   if (!opts.length) return null;
@@ -177,6 +180,7 @@ const doHwBuy = args.includes('--hwbuy'), cheapestHw = Math.min(...HW_NODES.map(
 const ms: Record<'hwAfford' | 'hwBuy' | 'bossReady' | 'bossClear', string> = { hwAfford: '-', hwBuy: '-', bossReady: '-', bossClear: '-' };
 let hwBought = 0, campBought = 0;
 const mark = (k: keyof typeof ms, i: number) => { if (ms[k] === '-') ms[k] = `run ${falls + 1}, run min ${(s.run.runTime / 60).toFixed(1)}, play min ${at(i)}`; };
+/** --hwbuy: buy Heartwood nodes until none is affordable, those listed in --hwfocus first (in that order), then the cheapest. */
 function spendHw(): void {
   for (;;) {
     const rankOf = (id: string) => { const k = hwFocus.indexOf(id); return k < 0 ? hwFocus.length : k; };
@@ -186,6 +190,7 @@ function spendHw(): void {
   }
 }
 
+/** One policy turn at step i. On a fallen run: the shop, camp buildings, Heartwood (--hwbuy), the path, then Replant. On a standing run, --bare strips any worn gear. */
 function decide(i: number): void {
   if (s.run.fallen) {
     shop();
@@ -251,6 +256,7 @@ Tiers (TB-148): ${tierAt.length ? tierAt.join('; ') : 'none unlocked'}. Starligh
 const worn = equippedItems(s.meta.loot), withGear = gearTrial(() => {}), noGear = gearTrial((l) => { l.equipped = {}; });
 const myth = worn.filter((x) => x.rarity === 'mythic'), noMyth = myth.length ? gearTrial((l) => { for (const x of myth) delete l.equipped[x.slot]; }) : 0;
 const powerOff = forced ? gearTrial((l) => { for (const x of l.items) if (x.mythic === forced.id) delete x.mythic; }) : 0;
+/** a over b as a signed percent change, or '-' when b is not positive. */
 const ratio = (a: number, b: number) => (b > 0 ? `${Math.round((a / b - 1) * 100)}%` : '-');
 const lootSummary = `
 Loot (TB-108)${bare ? ' [bare]' : ''}: first drop min ${firstDrop}. ${['rare', 'epic', 'legendary', 'mythic'].map((r) => `First ${r}: ${firsts[r] ?? '-'}`).join('. ')}. First 6-piece set: min ${firstSix}. Bosses: ${bosses}.

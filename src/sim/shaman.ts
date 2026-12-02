@@ -1,3 +1,5 @@
+/** Orc fireball casters (TB-087, TB-277): the shaman's and the Fire-Witch's aim and damage, and what a landed fireball hits.
+ *  Called from `step.ts`. */
 import { wallX } from './wallLine';
 import { BARRICADE } from '../data/balance';
 import { FIREBALL, ORC_FX, ORC_TYPES } from '../data/orcs';

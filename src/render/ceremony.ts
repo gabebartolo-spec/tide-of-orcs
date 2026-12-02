@@ -12,19 +12,24 @@ const W = FIELD.w, H = FIELD.h;
 /** x is a 0..1 share of the visible width. */
 interface Ember { x: number; y: number; vy: number; r: number }
 
+/** Plays the replant ceremony: `start` it, then call `draw` each frame until `active` goes false. */
 export class Ceremony {
   private t = -1;
   private reduced = false;
   private embers: Ember[] = [];
 
+  /** True from `start` until the ceremony ends or is skipped. */
   get active(): boolean { return this.t >= 0; }
-  /** 0..1 while burning, used by the panel to desaturate the tree. */
+  /** True during the burn phase (never in reduced motion); main.ts toggles the tree's `burning` class from it. It used to say
+   *  "0..1", but it is a boolean (F-022). */
   get burning(): boolean { return this.active && !this.reduced && this.t < CEREMONY.burn; }
 
+  /** Start from the beginning; `reduced` plays only the cross-fade (no embers). */
   start(reduced: boolean): void {
     this.t = 0; this.reduced = reduced;
     this.embers = reduced ? [] : Array.from({ length: CEREMONY.embers }, () => ({ x: Math.random(), y: H + Math.random() * H * 0.5, vy: 120 + Math.random() * 160, r: 1.5 + Math.random() * 2.5 }));
   }
+  /** End the ceremony now. */
   skip(): void { this.t = -1; }
 
   /** Advance and draw in logical coordinates (caller sets the transform). The dark covers the whole visible rect

@@ -1,3 +1,5 @@
+/** The plain's ground: a seeded layout of grass patches, tufts, rocks and flowers, painted under the actors, plus the decor
+ *  sprites the wall and ground draw from. */
 import { FIELD } from '../data/balance';
 import { BACKDROP, GROUND, WALL_DECOR_ART, WallDecorId } from '../data/presentation';
 import { createRng, Rng } from '../sim/rng';
@@ -5,11 +7,17 @@ import { P } from './palette';
 
 const W = FIELD.w, H = FIELD.h, PAD = 10;
 type Range = readonly [number, number];
+/** A soft grass patch: centre (x, y), radius r, and squash (height over width). */
 export interface Blob { x: number; y: number; r: number; squash: number }
+/** A grass tuft at (x, y): each blade's lean a, height h and whether it is a light one. */
 export interface Tuft { x: number; y: number; blades: { a: number; h: number; light: boolean }[] }
+/** A rock or pebble: centre (x, y), radius r, and squash (height over width). */
 export interface Rock { x: number; y: number; r: number; squash: number }
+/** A flower kind from GROUND.flowers.kinds. */
 export type FlowerKind = keyof typeof GROUND.flowers.kinds;
+/** A flower: foot at (x, y), kind, head radius r, stem height and rotation. */
 export interface Flower { x: number; y: number; kind: FlowerKind; r: number; stem: number; rot: number }
+/** The whole seeded ground: patch layers (lush, sunlit, worn, bare), tufts, rocks and flowers. */
 export interface GroundLayout { lush: Blob[]; sunlit: Blob[]; worn: Blob[]; bare: Blob[]; tufts: Tuft[]; rocks: Rock[]; flowers: Flower[] }
 
 const span = (rng: Rng, [a, b]: Range): number => a + rng.next() * (b - a);
@@ -82,6 +90,7 @@ function blobs(g: CanvasRenderingContext2D, list: Blob[], fill: string): void {
 
 /** Decor sprites (public/decor). Loaded once; `null` until ready, so callers fall back to vector art. */
 type WallIndex = 0 | 1 | 2 | 3;
+/** A decor sprite name: a wall tier and damage stage (`wall<tier>_<stage>`), or a wall decor id. */
 export type DecorKey = `wall${WallIndex}_${WallIndex}` | WallDecorId;
 const DECOR: DecorKey[] = [...([0, 1, 2, 3] as const).flatMap((t) => ([0, 1, 2, 3] as const).map((d): DecorKey => `wall${t}_${d}`)), ...(Object.keys(WALL_DECOR_ART) as WallDecorId[])];
 const imgs = new Map<string, HTMLImageElement>();
@@ -93,6 +102,7 @@ function loadDecor(): void {
   for (const k of ['plate_day', 'plate_night', 'wallplate_day', 'wallplate_night']) { const im = new Image(); im.onload = (): void => { imgs.set(k, im); }; im.src = `${import.meta.env.BASE_URL}decor/${k}.webp`; }
   for (const k of DECOR) { const im = new Image(); im.onload = (): void => { imgs.set(k, im); }; im.src = `${import.meta.env.BASE_URL}decor/${k}.webp`; }
 }
+/** The decor sprite for `k` once it has loaded, else null. */
 export const decorImg = (k: DecorKey): HTMLImageElement | null => imgs.get(k) ?? null;
 
 /** The plain's colour: flat fill and soft drifts (under the painted bake, and its fallback where the bake is missing or ends). */

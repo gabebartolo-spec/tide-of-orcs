@@ -1,8 +1,10 @@
 /** 2D pan/zoom camera: screen = (world − origin) · z. Pure; the tree renderer owns one. */
 import { TREE_CANVAS, TREE_VIEW } from '../data/skillTree';
 
+/** A camera: world origin (x, y) at the view's top-left, and zoom z (screen px per world px). */
 export interface Camera { x: number; y: number; z: number }
 
+/** Screen point (sx, sy) to world coordinates. */
 export const toWorld = (c: Camera, sx: number, sy: number): [number, number] => [c.x + sx / c.z, c.y + sy / c.z];
 
 /** Opening view: at least TREE_VIEW.startZoom world px per screen px, centred on the root, so labels stay readable in a narrow panel. */
@@ -54,6 +56,7 @@ export function easeToward(c: Camera, target: Camera, k: number): Camera {
   return { x: c.x + (target.x - c.x) * k, y: c.y + (target.y - c.y) * k, z: c.z + (target.z - c.z) * k };
 }
 
+/** The camera moved so the view follows a drag of (dx, dy) screen px, clamped like `clampCamera`. */
 export function panBy(c: Camera, dx: number, dy: number, vw: number, vh: number, floor?: number): Camera {
   return clampCamera({ x: c.x - dx / c.z, y: c.y - dy / c.z, z: c.z }, vw, vh, floor);
 }

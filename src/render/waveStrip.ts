@@ -1,3 +1,4 @@
+/** The carved wave progress strip at the field's foot (TB-263). */
 import { WAVE_STRIP } from '../data/presentation';
 import { P } from './palette';
 
@@ -20,6 +21,7 @@ export class WaveStrip {
     load(WAVE_STRIP.src, (im) => { this.rail = im; }); load(WAVE_STRIP.fill, (im) => { this.fill = im; });
   }
 
+  /** Draw the strip in the channel (x, y, w, h) filled to `t` (0..1): the carved images once both load, else the vector strip. */
   draw(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, t: number): void {
     if (this.rail && this.fill) { this.carved(g, this.rail, this.fill, x, y, w, h, t); return; }
     g.fillStyle = P.ink; g.globalAlpha = 0.6; g.beginPath(); g.roundRect(x - 2, y - 2, w + 4, h + 4, h / 2 + 2); g.fill(); g.globalAlpha = 1;

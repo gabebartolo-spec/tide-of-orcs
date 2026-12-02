@@ -81,6 +81,7 @@ export class CountUp {
   private shown: number | null = null;
   private target = 0;
   constructor(private el: HTMLElement, private format: (n: number) => string) {}
+  /** Roll to `v`: the first call shows it at once; a rise also plays the count cue; reduced motion jumps straight to it. */
   set(v: number): void {
     if (this.shown === null) { this.shown = this.target = v; this.el.textContent = this.format(v); return; }
     if (v === this.target) return;

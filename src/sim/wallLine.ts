@@ -1,3 +1,4 @@
+/** The slanted wall's geometry (TB-238), shared by sim and render. */
 import { WALL_LINE } from '../data/balance';
 
 /** The barricade's orc-side face at depth y (TB-238): the wall runs diagonally, further right toward the forest. */

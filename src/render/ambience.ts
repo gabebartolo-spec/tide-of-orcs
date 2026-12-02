@@ -1,3 +1,4 @@
+/** Ambient life over the field: seeded fairy motes (TB-166). Render only. */
 import { FIELD } from '../data/balance';
 import { AMBIENCE } from '../data/presentation';
 import { createRng } from '../sim/rng';
