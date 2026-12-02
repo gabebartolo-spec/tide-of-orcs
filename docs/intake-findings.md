@@ -10,6 +10,23 @@ until triaged.
 
 | ID | Finding | Severity | Area | Status | Surfaced by |
 |----|---------|----------|------|--------|-------------|
+| F-001 | ARCHITECTURE and AGENT-TEAM give an old save schema version and fixture range | Low | docs | open | intake:existing-docs |
+| F-002 | ARCHITECTURE gives the vanguard pool capacity as 8; the code uses 12 | Low | docs | open | intake:existing-docs |
+| F-003 | ARCHITECTURE and SKILL-TREE give an old `deriveStats` signature | Low | docs | open | intake:existing-docs |
+| F-004 | ARCHITECTURE says the determinism test runs 10,000 ticks; it runs 3,000 | Low | docs | open | intake:existing-docs |
+| F-005 | ARCHITECTURE lists a `test/` folder that does not exist | Low | docs | open | intake:existing-docs |
+| F-006 | SKILL-TREE §Derived Stats formulas are out of date | Low | docs | open | intake:existing-docs |
+| F-007 | SKILL-TREE says it mirrors the node data exactly, but the timber effect text differs | Low | docs | open | intake:existing-docs |
+| F-008 | BALANCE gives the wrong knife damage formula (Nimble Wrist does not raise damage) | Low | docs | open | intake:existing-docs |
+| F-009 | GDD says orcs swing once per second and the wall takes 10× a hit | Low | docs | open | intake:existing-docs |
+| F-010 | GDD orc table: wolf rider HP and shaman spawn interval differ from the code | Low | docs | open | intake:existing-docs |
+| F-011 | GDD says the Heartwood tree has five nodes; it has 11 | Low | docs | open | intake:existing-docs |
+| F-012 | GDD lists four Grove page tabs; the page has six | Low | docs | open | intake:existing-docs |
+| F-013 | ART-STYLE palette table has a wrong hex and two tokens the code lacks | Low | docs | open | intake:existing-docs |
+| F-014 | QA-CHECKLIST D2 says runners, brutes and Blackguard spawn only after their summon node | Low | docs | open | intake:existing-docs |
+| F-015 | BACKLOG TB-193h cites `meshy_output/rectify_sigils.py`, which was never committed | Low | docs | open | intake:existing-docs |
+| F-016 | QA-CHECKLIST D3 expects the boss button at wave 10; boss waves unlock every 25 | Low | docs | open | intake:existing-docs |
+| F-017 | The encampment plan gives a 160-particle camp life pool and names constants the code no longer has | Low | docs | open | intake:existing-docs |
 
 ## Open questions
 
@@ -17,6 +34,188 @@ until triaged.
 |---|---------|----------|----------------|
 
 ## Findings
+
+### F-001 Old save schema version and fixture range in two docs
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/save/schema.ts::CURRENT_VERSION`
+- **What:** `docs/ARCHITECTURE.md` §Repo layout says "SaveV17 type (the current shape), CURRENT_VERSION = 17" and "fixtures/v1–v16.ts", and §Save says "fixture files v1–v16". `docs/AGENT-TEAM.md` says "Save fixtures live in `src/save/fixtures/` (v1–v15; current schema v16)". The code has `CURRENT_VERSION = 18`, the `SaveV18` type, and fixtures `v1.ts` to `v17.ts` in `src/save/fixtures/`. ARCHITECTURE §Save and §Testing already say v18 and v17.
+- **Impact:** A session that trusts the layout or AGENT-TEAM may write a migration or a fixture against the wrong version.
+- **Recommendation:** Change both docs to schema v18 and fixtures v1–v17.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n CURRENT_VERSION src/save/schema.ts && ls src/save/fixtures`
+
+### F-002 Vanguard pool capacity given as 8
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/state.ts::createState`
+- **What:** `docs/ARCHITECTURE.md` §SimState says the pools have "capacities 160 / 600 / 8". `createState` sizes the vanguard pool with `VANGUARD.poolCap`, which is 12 in `src/data/balance.ts::VANGUARD` (TB-219). BALANCE §Heartwood tree already says 12.
+- **Impact:** A reader sizing the vanguard line from ARCHITECTURE gets the wrong limit.
+- **Recommendation:** Change "8" to `VANGUARD.poolCap` (12).
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n poolCap src/data/balance.ts src/sim/state.ts`
+
+### F-003 Old `deriveStats` signature
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/stats.ts::deriveStats`
+- **What:** `docs/ARCHITECTURE.md` §Repo layout says "Stats, deriveStats(levels, heartwood, hwLevels)". `docs/SKILL-TREE.md` §Derived Stats says "deriveStats(levels, hwLevels) in src/sim/stats.ts". The function takes `(lv, hw, camp, path)`: tree levels, Heartwood levels, camp levels and the chosen path.
+- **Impact:** A caller written from either doc leaves out the camp and the path, so their bonuses are missing from Stats.
+- **Recommendation:** Change both docs to `deriveStats(levels, hwLevels, campLevels, path)`.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "export function deriveStats" src/sim/stats.ts`
+
+### F-004 Determinism test length given as 10,000 ticks
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/sim.test.ts::run`
+- **What:** `docs/ARCHITECTURE.md` §Testing says "two sims with same seed and scripted inputs produce identical `starlight` and `kills` after 10,000 ticks". The test "is deterministic for the same seed" calls `run(3, 60)`, which steps 60 s at `STEP` = 1/50 s: 3,000 ticks.
+- **Impact:** The doc overstates how long determinism is checked for.
+- **Recommendation:** Change the doc to 3,000 ticks (60 sim seconds), or make the test run 10,000 ticks.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "deterministic for the same seed" -A2 src/sim/sim.test.ts`
+
+### F-005 A `test/` folder that does not exist
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `vite.config.ts` (key `test.include`)
+- **What:** `docs/ARCHITECTURE.md` §Repo layout lists "test/  cross-module tests (empty); unit tests sit beside code". The repo has no `test/` folder. `vite.config.ts` still includes `test/**/*.test.ts`, which matches nothing.
+- **Impact:** A reader looks for a folder that is not there.
+- **Recommendation:** Drop the line or say the folder is created when the first cross-module test lands.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `ls test`
+
+### F-006 SKILL-TREE §Derived Stats formulas out of date
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/stats.ts::deriveStats`
+- **What:** The `Stats` sketch in `docs/SKILL-TREE.md` disagrees with the code in nine places. BALANCE `## Current` matches the code on each of them.
+
+  | Stat | SKILL-TREE says | Code |
+  |------|-----------------|------|
+  | radius | `40 × 1.2^wide` | `LOB.radius` 20 |
+  | barMax | `400 × …` | `BARRICADE.baseHp` 150 |
+  | barRegen | `0.01 × repair` | `regenPerRank` 0.02 |
+  | kin | `1.2^bond` | `NODE_FX.kinship` 1.4 |
+  | wolf | `6 × 1.4^fangs × kin` | `SOURCES.wolf.base` 4 |
+  | ballista | `40 × 1.5^bolt × kin` | `NODE_FX.boltDmg` 1.7 |
+  | starArrows | `8 + 2 × starcount` | `ARROWS.starfall.arrows` 12 + `starArrowsPerRank` 4 |
+  | starP | `0.1 + 0.05 × starchance` | + `starChancePerRank` 0.1 |
+  | foes loot | `1.4^fury` | also × `FOE_FX.summonLoot` 2.5 once summoned |
+- **Impact:** A session that reads SKILL-TREE for a formula gets numbers from before P-184, TB-154, TB-132 and TB-157.
+- **Recommendation:** Update the sketch from `deriveStats`, or replace the numbers with the constant names and point to BALANCE `## Current`.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `sed -n 87,160p src/sim/stats.ts`
+
+### F-007 Timber effect text differs from the node data
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/data/skillTree.ts::NODES`
+- **What:** `docs/SKILL-TREE.md` says the table is "Mirrored exactly by `src/data/skillTree.ts`". Its `timber` effect reads "Barricade +25% health per rank. The wall's look upgrades at ranks 3, 6, 10.", while the node's `desc` is "Barricade +25% health per rank." The extra fact is true (`src/data/balance.ts::WALL_TIER_RANKS`). The other 131 rows match the code field for field.
+- **Impact:** The in-game text and the doc differ for one node.
+- **Recommendation:** Add the sentence to the node's `desc` or take it out of the table.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "'timber'" src/data/skillTree.ts`
+
+### F-008 Wrong knife damage formula
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/stats.ts::deriveStats`
+- **What:** `docs/BALANCE.md` `## Current` says "Knives: 5 × 1.35^nimble × kin every 1.4 s ÷ 1.2^nimble" and "Nimble Wrist ×1.2^r knife rate and ×1.35^r knife dmg". `deriveStats` sets the knife damage to `SOURCES.knives.base` (5) × `SHOT_FX.dmg` (1.3)^knifedmg × kin. Nimble Wrist (`knifespd`) changes only the rate, and no constant is 1.35. GDD §8 has it right ("damage 5 × 1.3^Keen Knives").
+- **Impact:** A balance proposal worked from BALANCE would credit Nimble Wrist with damage it does not give.
+- **Recommendation:** Correct BALANCE `## Current` (an owner edit, since that section is human-owned).
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "knives:" src/sim/stats.ts`
+
+### F-009 GDD says orcs swing once per second
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/step.ts::step`
+- **What:** `docs/GDD.md` §3 says orcs at the wall "stop and swing once per second". §4 says "All orcs swing once per second: a vanguard takes 2.5% of the orc's max HP, the wall takes 10× that (25%)". §5 says orcs engaging a vanguard swing "once per second for `atk`". `step` swings once every `BARRICADE.orcSwing` = 35/15 s (about 2.33 s, TB-161) and hits for `atk × orcSwing`, and `BARRICADE.wallMult` is 25, not 10. BALANCE `## Current` has 35/15 s and 25.
+- **Impact:** These are core-loop sections that the director owns, and they contradict BALANCE and the code.
+- **Recommendation:** The owner updates GDD §3 to §5 (they are human-owned core-loop sections).
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "orcSwing\|wallMult" src/data/balance.ts`
+
+### F-010 GDD orc table values differ from ORC_TYPES
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/data/orcs.ts::ORC_TYPES`
+- **What:** The `docs/GDD.md` §4 table gives the wolf rider "HP × 2.0" and the shaman "Spawns every 9 ×". `ORC_TYPES` has `wolfrider.hp` 1.7 and `shaman.every` 10. The other rows match.
+- **Impact:** A reader gets a wolf rider 18% tougher and a shaman 11% more frequent than in play.
+- **Recommendation:** Update the two cells.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "wolfrider:\|shaman:" src/data/orcs.ts`
+
+### F-011 GDD says the Heartwood tree has five nodes
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/data/heartwood.ts::HW_NODES`
+- **What:** `docs/GDD.md` §10 says "Heartwood tree (M3, TB-053): five nodes on the Replant tab … Early Dawn, Old Friend, Stout Timber, Standing Orders, Warlords". `HW_NODES` has 11. It adds Far Sight, Fortune's Favour, Deep Satchel, Warboss Tithe, Heirloom and Glimmerwork (TB-101, TB-102). BALANCE §Heartwood tree and the development plan list 11.
+- **Impact:** The GDD under-describes the meta progression.
+- **Recommendation:** Update §10 to the 11 nodes or point to BALANCE §Heartwood tree.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -c "id: 'hw_" src/data/heartwood.ts`
+
+### F-012 GDD lists four Grove page tabs
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/ui/panel.ts::Panel`
+- **What:** `docs/GDD.md` §11 "Grove page" says "tabs The Grove / Satchel / Replant / Settings". `Panel` wires six tab buttons from `index.html`: `tab-grove`, `tab-satchel`, `tab-camp`, `tab-prestige` (Replant), `tab-deeds` (Achievements) and `tab-settings`. The GDD's own "Pages" bullet already lists all six.
+- **Impact:** The GDD contradicts itself, and a reader may miss the Camp and Achievements tabs.
+- **Recommendation:** Update the Grove page bullet.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n 'role="tab"' index.html`
+
+### F-013 ART-STYLE palette table drift
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/render/palette.ts::P`
+- **What:** `docs/ART-STYLE.md` §Palette tokens gives `nodeLabelLocked` as #6b7383, and lists tokens `sageDeep` (#6b8468) and `moss` (#7f8f52). In `P`, `nodeLabelLocked` is '#a8997a' (since 376cfdb), and `P` has no `sageDeep` or `moss` (grunt skin is `orc`, #7f8f52). Every other token in the table matches.
+- **Impact:** Render code written from the table would reference tokens that do not exist, or the wrong colour.
+- **Recommendation:** Update the three rows.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "nodeLabelLocked\|sageDeep\|moss" src/render/palette.ts`
+
+### F-014 QA-CHECKLIST D2 expects summon-only spawns
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/step.ts::step`
+- **What:** `docs/QA-CHECKLIST.md` D2 says "Runner, Brute and Blackguard only spawn after their summon node". `step` spawns every kind from its `ORC_TYPES[k].from` wave (runner 5, brute 10, elite 20), at `FOE_FX.unsummonedSpawn` (0.5) of its rate until summoned (TB-158). GDD §4 describes the code's behaviour.
+- **Impact:** A bug-bash run would record correct behaviour as a failure.
+- **Recommendation:** Reword D2 to "join from waves 5, 10, 20 at half rate; the summon node raises the rate".
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "unsummonedSpawn" src/data/orcs.ts src/sim/stats.ts`
+
+### F-015 BACKLOG cites a script that was never committed
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `meshy_output/` (the folder; `rectify_sigils.py` is absent from it)
+- **What:** The `docs/BACKLOG.md` row TB-193h says the sigils were rectified by "`meshy_output/rectify_sigils.py`". No such file is in the repo or in any commit's history. The folder holds the other Meshy scripts (`centre_icons.py`, `render_icons.py` and others).
+- **Impact:** The sigil rectification cannot be repeated from the repo.
+- **Recommendation:** Commit the script, or note in the row that it was a scratch script.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `git log --all --oneline -- meshy_output/rectify_sigils.py`
+
+### F-016 QA-CHECKLIST D3 expects a boss wave at wave 10
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/data/bosses.ts::BOSS_WAVE`
+- **What:** `docs/QA-CHECKLIST.md` D3 says "At wave 10 the boss button waits". `BOSS_WAVE.every` is 25 (P-142), so the first boss wave unlocks at wave 25.
+- **Impact:** A bug-bash run would record correct behaviour as a failure.
+- **Recommendation:** Change D3 to wave 25.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "every:" src/data/bosses.ts`
+
+### F-017 Encampment plan: camp life pool and removed constants
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/data/presentation.ts::CAMP_LIFE`
+- **What:** `docs/plans/elf-encampment.md` says camp life uses "one fixed 160-particle pool" (TB-188f). `CAMP_LIFE.cap` is 120 (since 8377287). The plan also names `CAMP_SCENE.l3H` = 135 and `CAMP_LV_SCALE` (TB-188g), and neither exists in `src/`. `CAMP_SCENE`, `CAMP_SPOTS`, `CAMP_ART`, `CAMP_BACKDROP` and `CAMP_FAUNA` do exist.
+- **Impact:** A reader tuning the camp scene looks for constants that are gone.
+- **Recommendation:** Update the plan, or mark §1 as history.
+- **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
+- **Tests:** none: doc drift, nothing to run; evidence: `grep -rn "CAMP_LV_SCALE\|l3H\|cap: 120" src`
 
 ## Test coverage
 

@@ -8,7 +8,9 @@ the evidence on the lines right below the item.
 
 - [x] Start the findings tracker: `docs/intake-findings.md` with the shape in `references/intake/findings.md`, commit trailer `Intake: intake:findings-tracker`
   - 2026-12-03: tracker created with the template shape (Summary, Open questions, Findings, Test coverage), header names intake/2026-12-03 at b1ba0f8. Findings: none.
-- [ ] `intake:existing-docs`: `docs/intake-existing-docs.md`, every doc the project already has, mapped to the intake docs and checked against the code
+- [x] `intake:existing-docs`: `docs/intake-existing-docs.md`, every doc the project already has, mapped to the intake docs and checked against the code
+  - 2026-12-03: docs/intake-existing-docs.md lists 22 owner docs plus docs/log/* as one history row (.claude/skills/mixamo-animate/SKILL.md excluded as agent config, owner's call). Claims checked against a75bd57: SKILL-TREE's 132 rows and the ART-STYLE palette diffed by script against NODES and P, the 100 achievement ids against ACHIEVEMENTS, the BALANCE wave tables recomputed, backticked paths tested for existence. Features are fully covered by GDD; security and authorization have no owner doc; the other topics are partly covered. Findings: F-001 to F-017 (all Low, docs). Re-rated: none. Skills: fullstack-dev-skills:spec-miner, fullstack-dev-skills:code-documenter, fullstack-dev-skills:typescript-pro. human-voice: by hand
+  - Checkpoint (attended): owner confirmed the scope as proposed on 2026-12-03.
 - [ ] `intake:document-codebase`: docstrings across the code; tests pass before and after, no executable line changed
 - [ ] `intake:document-file-tree`
 - [ ] `intake:document-data-model`
