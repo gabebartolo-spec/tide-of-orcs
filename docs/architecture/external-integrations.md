@@ -17,7 +17,7 @@ sources:
   - tools/*.mjs
   - tools/trailer/*.mjs
   - tools/sfx-master.sh
-related: [architecture/file-tree.md, architecture/data-model.md, intake-existing-docs.md]
+related: [architecture/file-tree.md, architecture/data-model.md, intake-existing-docs.md, architecture/api-reference.md]
 ---
 # External Integrations
 

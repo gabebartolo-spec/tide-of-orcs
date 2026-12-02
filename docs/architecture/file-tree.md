@@ -13,7 +13,7 @@ sources:
   - sim/*.ts
   - desktop/main.cjs
   - .github/workflows/*.yml
-related: [intake-existing-docs.md, architecture/data-model.md, architecture/external-integrations.md]
+related: [intake-existing-docs.md, architecture/data-model.md, architecture/external-integrations.md, architecture/api-reference.md]
 ---
 # File Tree
 
@@ -37,7 +37,7 @@ Let's Hunt Some Orc! is a TypeScript browser game built with Vite. It draws with
 ├── CLAUDE.md, CREDITS.md      agent guide; asset credits
 ├── src/                       the game (first-party; everything the browser runs)
 │   ├── main.ts                browser entry: builds GameController, renderers, Panel, AudioEngine; runs the rAF loop
-│   ├── game.ts                GameController: owns SimState, events and save/load; the only caller into src/sim/
+│   ├── game.ts                GameController: owns SimState, events and save/load; the only writer into src/sim/ (F-033)
 │   ├── frameGuard.ts          runs each frame step guarded so one throw never stops the loop; keeps recent errors
 │   ├── saveTriggers.ts        saves on pagehide, beforeunload and tab hide
 │   ├── sim/                   pure fixed-step simulation: state, step, combat, wall, vanguard, bosses, loot, tree, prestige, camp, achievements
@@ -161,3 +161,4 @@ Layer map (who may import whom, as the code does it today):
 
 ## Accuracy audit
 - 2026-12-03, at `0cc5ace`: listed tracked files with `git ls-files`, read each source file's module header, `package.json`, `tsconfig.json`, `vite.config.ts`, `eslint.config.js`, `electron-builder.yml`, `index.html` and the three workflows. Checked each cited symbol by grep (`GameController`, `step`, `createRng`, `NODES`, `deriveStats`, `EventBus`, `cueFor`, `CUES`, `FieldRenderer`, `P`, `ATLAS_URL`, `ITEM_ICON_DIR`, `migrations`, `STR`, `drawSigil`), the absence of default exports and path aliases, the runtime importers of `src/data/pathArt.ts` (none) and the references to each `src/ui/wood` and `src/ui/look` file. Confirmed the skill-folder location of the asset scripts that comments cite. Raised F-024 and F-025; cites F-001, F-005 and F-023.
+- 2026-12-03, at `dc2f2f7` (intake:document-api): the `src/game.ts` line said GameController is "the only caller into src/sim/". `ui/` and `render/` call pure sim query helpers directly, so it now says "the only writer" and cites F-033. See [api-reference.md](api-reference.md).

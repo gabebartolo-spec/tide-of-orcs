@@ -42,11 +42,14 @@ until triaged.
 | F-030 | The desktop shell hands any `window.open` URL to the OS with no allowlist | Low | desktop | open | intake:document-integrations |
 | F-031 | `steamName` is used only by its test; no Steam integration calls it | Low | code | open | intake:document-integrations |
 | F-032 | The itch release workflow installs butler `LATEST`, unpinned and unchecked | Low | build | open | intake:document-integrations |
+| F-033 | CLAUDE.md and ARCHITECTURE say GameController is the only caller into `sim/`; `ui/` and `render/` call pure sim helpers directly | Low | docs | open | intake:document-api |
+| F-034 | `GameController.castFireball` and `canPullBack` have no caller; `canReplant` is called only by its test | Low | code | open | intake:document-api |
 
 ## Open questions
 
 | # | Command | Question | Draft decision |
 |---|---------|----------|----------------|
+| 1 | intake:document-api | The project has no router, so the operation inventory in `docs/architecture/api-reference.md` (34 rows) is hand-built from `desktop/main.cjs` and `src/game.ts::GameController`, with no listing command to check it against. Is any other entry point meant to count as an operation (for example the dev-only `window.__tide` handle, or the `main.ts` DOM handlers that call the intents)? | Owner confirmed on 2026-12-03: the Electron handlers plus every public GameController method and one row for the direct `settings` writes; `window.__tide` stays a Gotcha, not a row |
 
 ## Findings
 
@@ -388,6 +391,26 @@ until triaged.
 - **Recommendation:** Pin a butler version in the download URL and check its checksum before running it.
 - **Surfaced in:** [architecture/external-integrations.md](architecture/external-integrations.md)
 - **Tests:** none: CI setting, nothing to run; evidence: `grep -n "LATEST" .github/workflows/itch.yml`
+
+### F-033 Docs say GameController is the only caller into `src/sim/`
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/ui/panel.ts`, `src/ui/camp.ts`, `src/ui/satchel.ts`, `src/ui/compare.ts`, `src/ui/paths.ts`, `src/render/field.ts`, `src/render/tree.ts`, `src/render/actorState.ts`, `src/render/shotTint.ts` (their `../sim/` imports)
+- **What:** CLAUDE.md (§Code conventions) and `docs/ARCHITECTURE.md` (the module tree and §UI) say `GameController` in `src/game.ts` is the only caller into `src/sim/`. The UI and render modules import and call sim functions directly: `src/sim/tree.ts::canBuy`, `costOf`, `rankOf`, `unlocked`, `pathLocked`; `src/sim/boss.ts::bossesReady`, `canSummonBoss`; `src/sim/heartwood.ts::canBuyHw`, `hwCost`, `hwRank`, `hwSpendable`, `hwUnlocked`; `src/sim/camp.ts::campCost`, `campLevel`, `canUpgrade`; `src/sim/loot.ts::itemScore`, `rerollCost`, `salvageGlimmer`; `src/sim/gear.ts::setCounts`, `setTiers`; `src/sim/combat.ts::nearestOrc`; `src/sim/barricade.ts::barFrac`; `src/sim/vanguard.ts::engagedVanguard`; `src/sim/wallLine.ts::wallX`; `src/sim/rng.ts::createRng`. Each was read and is a pure query or helper: none writes to `SimState`, and `createRng` builds a new generator that shares no state. Every write to the sim still goes through `GameController`, apart from the dev-only `window.__tide` handle (see api-reference.md, Gotchas).
+- **Impact:** Readers who take the rule literally may think a sim helper call from the UI breaks the architecture, or miss that the UI depends on these helpers' signatures.
+- **Recommendation:** Reword the rule as "the only writer into `src/sim/`" (or "the only caller of sim functions that change state"), and name the pure query helpers the UI may call.
+- **Surfaced in:** [architecture/api-reference.md](architecture/api-reference.md), [architecture/file-tree.md](architecture/file-tree.md)
+- **Tests:** none: a doc statement, nothing to run; evidence: `grep -rn "from '../sim/" src/ui src/render`
+
+### F-034 GameController methods with no caller
+- **Severity:** Low (code). Row: Low, dead code; no adjustment
+- **Status:** open
+- **Location:** `src/game.ts::GameController.castFireball`, `src/game.ts::GameController.canPullBack`, `src/game.ts::GameController.canReplant`
+- **What:** `castFireball` (its comment calls it a "Preview intent", TB-127) and `canPullBack` are called nowhere in `src/`, `tools/`, `src/sim/` or the skill scripts. `canReplant` is called only by `src/game.test.ts`. The UI decides whether the pull-back and Replant buttons work through `GameController.pullBack` and `replant`, which run the same sim checks themselves.
+- **Impact:** Dead entry points on the UI's one boundary into the sim. A reader can mistake them for live intents.
+- **Recommendation:** Remove the three methods, or wire them to the UI if a caller is planned.
+- **Surfaced in:** [architecture/api-reference.md](architecture/api-reference.md)
+- **Tests:** none: dead code, nothing to run; evidence: `grep -rnE "\.(castFireball|canPullBack|canReplant)\(" --include=*.ts --include=*.mjs --include=*.js --include=*.cjs . | grep -v node_modules`
 
 ## Test coverage
 
