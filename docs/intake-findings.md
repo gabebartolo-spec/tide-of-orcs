@@ -35,6 +35,9 @@ until triaged.
 | F-023 | Literal numbers in sim code, against CLAUDE.md rule 3 | Low | code | open | intake:document-codebase |
 | F-024 | `src/data/pathArt.ts` is imported only by its test, so `public/sigils/` is never loaded; its header and ARCHITECTURE §UI say the sigil images are drawn | Low | code | open | intake:document-file-tree |
 | F-025 | `src/ui/wood/sprout.svg` is referenced nowhere | Low | code | open | intake:document-file-tree |
+| F-026 | A save with a partial nested object loads, then throws outside the load guard, so the game no longer boots | Medium | save | open | intake:document-data-model |
+| F-027 | Load checks no saved value against its data table (ranks, path, tier, building level, uids, equipped slots, achievement ids) | Low | save | open | intake:document-data-model |
+| F-028 | Three save-type comments misstate their fields (`RunState.thunder`, the Stats set-bonus group, the `data/loot.ts` header) | Low | code comments | open | intake:document-data-model |
 
 ## Open questions
 
@@ -304,6 +307,43 @@ until triaged.
 - **Recommendation:** Delete it, or reference it where it was meant to go.
 - **Surfaced in:** [architecture/file-tree.md](architecture/file-tree.md)
 - **Tests:** none: dead asset, nothing to run; evidence: `grep -rn "sprout" src index.html`
+
+### F-026 A partial save stops the game from booting
+- **Severity:** Medium (save). Row: Medium, an operation leaves bad but recoverable state; no adjustment
+- **Status:** open
+- **Location:** `src/game.ts::loadState`, `src/game.ts::GameController.importSave`, `src/sim/achievements.ts::sweepAchievements`, `src/main.ts`
+- **What:** `loadState` fills missing keys with a shallow spread over `freshRun()` and `freshMeta()`, so a missing top-level key gets its default but a nested object that is present and incomplete stays incomplete. A v18 save whose `meta.ach` lacks `earned` or `n`, or whose `meta.camp` lacks `levels`, builds a state without error, because `createState` and `deriveStats` never read those fields. The `GameController` constructor then calls `sweepAchievements` outside the `try` that guards `loadState`. The sweep reads `meta.ach.earned`, `meta.ach.n` and `meta.camp.levels` and throws a TypeError. The constructor throws, `markLoadFailed` never runs, and `main.ts` builds the controller at module top level with no guard, so the page stops at boot. The save stays under `SAVE_KEY`, so every reload does the same. Through Settings › Import, `importSave` builds the state, writes it with `this.save()`, then calls the sweep, which throws (the panel shows `STR.importBad`), and the next boot fails as above. The `src/save/migrate.ts::migrate` comment and ARCHITECTURE §Save say a migrated save with the wrong shape fails in `GameController` loading and is backed up with writes blocked (`markLoadFailed`); for these shapes it isn't. Found by reading the code; no test has run it yet.
+- **Impact:** Only the player's own game. A save edited by hand, or an import string built from one, leaves a game that won't start until the player clears site storage in the browser's developer tools; the Settings wipe and import controls never mount. The save itself is kept, not lost.
+- **Recommendation:** Run the sweep inside the guarded load (or guard construction in `main.ts`), and deep-fill nested objects (`meta.loot`, `meta.ach`, `meta.camp`, `run.ach`) from their fresh factories on load; in `importSave`, build and sweep before writing.
+- **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "sweepAchievements\|loadState" src/game.ts`
+
+### F-027 Load checks no saved value against its data table
+- **Severity:** Low (save). Row: Low, a hardening gap with no exploit path shown; no adjustment
+- **Status:** open
+- **Location:** `src/game.ts::loadState`, `src/sim/stats.ts::deriveStats`, `src/sim/stats.ts::applyCamp`, `src/sim/loot.ts::equippedItems`, `src/sim/lootRoll.ts::rollDrop`
+- **What:** `migrate` checks only the version and `loadState` only fills missing top-level keys, so a saved value outside its table loads as stored:
+  - `run.levels` and `meta.hwLevels` ranks above a node's max are used as stored (`deriveStats` reads `lv[id]` raw; `placeStandingOrders` places one vanguard per `hw_orders` rank).
+  - An unknown `run.path` string loads; every path node then counts as 0 (`deriveStats`), until `replant` resets it with `isPath`.
+  - `run.tier` above `meta.tier` loads; only `replant` clamps it.
+  - A negative `meta.camp.levels` value indexes `CAMP_FX` at -1 in `applyCamp` (it clamps only the top, at 3), which makes the camp-scaled Stats NaN.
+  - `meta.loot.nextUid` is not checked against the uids in `items`; `rollDrop` mints `i<nextUid>` without looking, so a low `nextUid` mints a uid that already exists, against `Item.uid`'s comment "Unique within the save".
+  - `equippedItems` looks each slot's uid up without checking the item's own slot, so an item can be worn in the wrong slot, or one uid in two slots counts its affixes twice.
+  - Unknown ids in `meta.ach.earned` and cosmetics in `meta.ach.worn` are kept; `wearCosmetic` checks slot and ownership only on change.
+- **Impact:** Only the player's own game, through a hand-edited save or an import string; wrong stats or duplicate items, no crash shown except the NaN stats.
+- **Recommendation:** Validate and clamp on load against the data tables (`NODES` max, `HW_NODES` costs, `PATHS`, `meta.tier`, building max, uid set, `SLOTS`, `ACH`, `COSMETIC_SLOT`).
+- **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "lv\[id\]\|Math.min(3" src/sim/stats.ts`
+
+### F-028 Save-type comments that misstate their fields
+- **Severity:** Low (code comments). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `src/sim/state.ts::RunState`, `src/sim/stats.ts::Stats`, `src/data/loot.ts`
+- **What:** The comment on `RunState.thunder` and `freeRallyUsed` calls `thunder` "Thunder's Memory's stored charges" and names a field for "whether Heartwood Splinter stood the wall again". `thunder` holds seconds of quickened draw (`step.ts` sets it to `MYTHIC_FX.thunderDrawSecs * st.echo` and counts it down by `dt`), and no Splinter field exists (old saves carry `splinterUsed`, which nothing reads). The `Stats` comment "set bonuses (TB-099): 0 = off" heads a group in which `burn`, `chain`, `chainJump`, `stormCd`, `ballCd` and `petDmg` default to non-zero base values in `deriveStats`. The `src/data/loot.ts` header says pools, sets and mythics "land in TB-091" and rolls "in TB-092", as future work; both shipped (`src/data/lootTables.ts`, `src/sim/lootRoll.ts`).
+- **Impact:** A reader misreads the saved `thunder` value, looks for a field that is gone, or treats a non-zero base value as a set bonus switched on.
+- **Recommendation:** Correct the three comments.
+- **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
+- **Tests:** none: comment drift, nothing to run; evidence: `grep -n "stored charges\|0 = off\|land in TB-091" src/sim/state.ts src/sim/stats.ts src/data/loot.ts`
 
 ## Test coverage
 
