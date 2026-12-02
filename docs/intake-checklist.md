@@ -49,7 +49,8 @@ the evidence on the lines right below the item.
 
 ## Phase 3: Test
 
-- [ ] `intake:testing-features`
+- [x] `intake:testing-features`
+  - 2026-12-03: 20 test files (125 cases: 118 pass, 7 expected fail) covering sim rules (prestige, barricade, boss, tree, Heartwood, camp, combat, stats, gear, rarity, vanguard), UI and render pure helpers, the save lifecycle and telemetry writes through GameController over the memory-storage double, and doc-to-data parity (SKILL-TREE, Heartwood, ACHIEVEMENTS, camp) read from the docs at test time. Pinned F-007, F-026, F-035 (controller part; DOM notice left to testing-user-flows), F-036, F-037, F-040, F-044. DOM-bound units (Panel, SatchelPane, Hud, renderers) have no seam without a DOM library and go to e2e. F-007 text corrected (the path rows give a summary). Batch full suite after id assignment: 1064 passed, 39 expected fail, 1 skipped, 0 failed (1104), lint exit 0. Findings: none new. Re-rated: none. Skills: fullstack-dev-skills:test-master, fullstack-dev-skills:typescript-pro.
 - [ ] `intake:testing-authorization`
 - [ ] `intake:testing-owasp`
 - [ ] `intake:testing-user-flows`

@@ -140,11 +140,11 @@ until triaged.
 - **Severity:** Low (docs). Row: Low, drift; no adjustment
 - **Status:** open
 - **Location:** `src/data/skillTree.ts::NODES`
-- **What:** `docs/SKILL-TREE.md` says the table is "Mirrored exactly by `src/data/skillTree.ts`". Its `timber` effect reads "Barricade +25% health per rank. The wall's look upgrades at ranks 3, 6, 10.", while the node's `desc` is "Barricade +25% health per rank." The extra fact is true (`src/data/balance.ts::WALL_TIER_RANKS`). The other 131 rows match the code field for field.
+- **What:** `docs/SKILL-TREE.md` says the table is "Mirrored exactly by `src/data/skillTree.ts`". Its `timber` effect reads "Barricade +25% health per rank. The wall's look upgrades at ranks 3, 6, 10.", while the node's `desc` is "Barricade +25% health per rank." The extra fact is true (`src/data/balance.ts::WALL_TIER_RANKS`). The other 116 main-table rows match the code field for field. The 15 path-node rows (coil to shiny) match on every structured field, but their "effect per rank" column is a short summary, not the node's `desc` (for example venom: "Crits poison for 3 s at 50% of arrow damage per second" against "Your crits poison orcs for 3 s.").
 - **Impact:** The in-game text and the doc differ for one node.
 - **Recommendation:** Add the sentence to the node's `desc` or take it out of the table.
 - **Surfaced in:** [intake-existing-docs.md](intake-existing-docs.md)
-- **Tests:** none: doc drift, nothing to run; evidence: `grep -n "'timber'" src/data/skillTree.ts`
+- **Tests:** test/unit/parity/skillTree.parity.test.ts (characterization + intended, expected fail)
 
 ### F-008 Wrong knife damage formula
 - **Severity:** Low (docs). Row: Low, drift; no adjustment
@@ -330,11 +330,11 @@ until triaged.
 - **Severity:** Medium (save). Row: Medium, an operation leaves bad but recoverable state; no adjustment
 - **Status:** open
 - **Location:** `src/game.ts::loadState`, `src/game.ts::GameController.importSave`, `src/sim/achievements.ts::sweepAchievements`, `src/main.ts`
-- **What:** `loadState` fills missing keys with a shallow spread over `freshRun()` and `freshMeta()`, so a missing top-level key gets its default but a nested object that is present and incomplete stays incomplete. A v18 save whose `meta.ach` lacks `earned` or `n`, or whose `meta.camp` lacks `levels`, builds a state without error, because `createState` and `deriveStats` never read those fields. The `GameController` constructor then calls `sweepAchievements` outside the `try` that guards `loadState`. The sweep reads `meta.ach.earned`, `meta.ach.n` and `meta.camp.levels` and throws a TypeError. The constructor throws, `markLoadFailed` never runs, and `main.ts` builds the controller at module top level with no guard, so the page stops at boot. The save stays under `SAVE_KEY`, so every reload does the same. Through Settings › Import, `importSave` builds the state, writes it with `this.save()`, then calls the sweep, which throws (the panel shows `STR.importBad`), and the next boot fails as above. The `src/save/migrate.ts::migrate` comment and ARCHITECTURE §Save say a migrated save with the wrong shape fails in `GameController` loading and is backed up with writes blocked (`markLoadFailed`); for these shapes it isn't. Found by reading the code; no test has run it yet.
+- **What:** `loadState` fills missing keys with a shallow spread over `freshRun()` and `freshMeta()`, so a missing top-level key gets its default but a nested object that is present and incomplete stays incomplete. A v18 save whose `meta.ach` lacks `earned` or `n`, or whose `meta.camp` lacks `levels`, builds a state without error, because `createState` and `deriveStats` never read those fields. The `GameController` constructor then calls `sweepAchievements` outside the `try` that guards `loadState`. The sweep reads `meta.ach.earned`, `meta.ach.n` and `meta.camp.levels` and throws a TypeError. The constructor throws, `markLoadFailed` never runs, and `main.ts` builds the controller at module top level with no guard, so the page stops at boot. The save stays under `SAVE_KEY`, so every reload does the same. Through Settings › Import, `importSave` builds the state, writes it with `this.save()`, then calls the sweep, which throws (the panel shows `STR.importBad`), and the next boot fails as above. The `src/save/migrate.ts::migrate` comment and ARCHITECTURE §Save say a migrated save with the wrong shape fails in `GameController` loading and is backed up with writes blocked (`markLoadFailed`); for these shapes it isn't. Confirmed by test/integration/saveLifecycle.test.ts: the constructor throws TypeError with the load-failed flag still false, and an import writes the partial save before throwing.
 - **Impact:** Only the player's own game. A save edited by hand, or an import string built from one, leaves a game that won't start until the player clears site storage in the browser's developer tools; the Settings wipe and import controls never mount. The save itself is kept, not lost.
 - **Recommendation:** Run the sweep inside the guarded load (or guard construction in `main.ts`), and deep-fill nested objects (`meta.loot`, `meta.ach`, `meta.camp`, `run.ach`) from their fresh factories on load; in `importSave`, build and sweep before writing.
 - **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "sweepAchievements\|loadState" src/game.ts`
+- **Tests:** test/integration/saveLifecycle.test.ts (2 characterization + 2 intended, expected fail)
 
 ### F-027 Load checks no saved value against its data table
 - **Severity:** Low (save). Row: Low, a hardening gap with no exploit path shown; no adjustment
@@ -432,7 +432,7 @@ until triaged.
 - **Impact:** A player whose save failed to load can play for hours and lose it all on close, unless they happen to export it (OP-031 still works). The original save stays safe under the backup key.
 - **Recommendation:** Show a notice while writes are blocked (read `saveLoadFailed` in the panel) that offers Export, Import and Wipe.
 - **Surfaced in:** [domain/user-model.md](domain/user-model.md)
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -rn "saveLoadFailed" src`
+- **Tests:** test/integration/saveLifecycle.test.ts (characterization); intended test pending testing-user-flows
 
 ### F-036 Wipe keeps the old game's telemetry
 - **Severity:** Low (save). Row: Low, inconsistency; no adjustment
@@ -442,7 +442,7 @@ until triaged.
 - **Impact:** Balance and loot logs exported after a wipe mix two games. It affects the dev-build export only; play is unaffected.
 - **Recommendation:** Decide whether a wipe should clear the three telemetry keys. If it should, clear them in `wipe`; if not, reword the comment so it covers only the buffered records.
 - **Surfaced in:** [domain/user-model.md](domain/user-model.md)
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "removeItem" src/save/storage.ts src/save/telemetry.ts`
+- **Tests:** test/integration/saveLifecycle.test.ts (characterization + intended, expected fail)
 
 ### F-037 Pull back and March again loop with no play
 - **Severity:** Medium (prestige). Row: Medium, an operation leaves bad but recoverable state (the prestige count and the heirloom's item level grow in the player's own save with no run played; undone only by importing an earlier export); no adjustment, since a single local player inflates only their own progression
@@ -452,7 +452,7 @@ until triaged.
 - **Impact:** A player can raise item levels, loot rarity and the heirloom without playing, which skips the loot pacing the prestige count drives. The damage stays in that player's own save.
 - **Recommendation:** Require play before a pull back or Replant pays, for example a minimum of waves cleared or time in the run, checked in `canPullBack` and `canReplant` and mirrored by the panel button. The rule's exact measure is a design decision for the owner.
 - **Surfaced in:** [domain/features.md](domain/features.md)
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "voluntaryWave" src/sim/prestige.ts src/ui/panel.ts src/data/balance.ts`
+- **Tests:** src/sim/prestige.test.ts (2 characterization + intended, expected fail)
 
 ### F-038 A heirloom can be named without the Heirloom node
 - **Severity:** Low (satchel). Row: Low, inconsistency; no adjustment
@@ -482,7 +482,7 @@ until triaged.
 - **Impact:** Players and readers of BALANCE expect a timed window; vanguard that fall right after the trigger wait their normal respawn.
 - **Recommendation:** Decide which is intended, then align the satchel text and BALANCE with the code, or add the window to the code with its duration in `SET_FX`.
 - **Surfaced in:** [domain/glossary.md](domain/glossary.md)
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "freeRally" src/sim/barricade.ts src/data/strings.ts src/data/lootTables.ts`
+- **Tests:** src/sim/barricade.test.ts (characterization + intended, expected fail)
 
 ### F-041 Imported item strings reach innerHTML unescaped
 - **Severity:** Medium (save). Row: Medium, a missing control has an exploit path shown in this app; no adjustment
@@ -522,9 +522,16 @@ until triaged.
 - **Impact:** Shipped players carry up to 500 run and 5000 loot records in localStorage, plus the cost of parsing and rewriting the loot log on each save. No harm to play is shown.
 - **Recommendation:** Decide whether shipped builds should log. If not, gate `appendTelemetry` and `appendLoot` (or the buffering in `logLoot`) on the same DEV flag the button uses; if so, say why in `src/save/telemetry.ts`.
 - **Surfaced in:** [operations/analytics-events.md](operations/analytics-events.md); owner chose to track it on 2026-12-03
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "appendLoot\|appendTelemetry\|import.meta.env.DEV" src/game.ts src/ui/panel.ts`
+- **Tests:** test/integration/telemetryWrites.test.ts (2 characterization + intended, expected fail)
 
 ## Test coverage
 
 | ID | Characterization test | Intended-behavior test |
 |----|-----------------------|------------------------|
+| F-007 | test/unit/parity/skillTree.parity.test.ts › F-007 current: the doc adds the wall-look sentence the node desc lacks | test/unit/parity/skillTree.parity.test.ts › F-007 intended: the timber row mirrors the node desc exactly (expected fail) |
+| F-026 | test/integration/saveLifecycle.test.ts › F-026 current: a stored save whose meta.ach lacks earned makes the constructor throw, with no load-failed block; F-026 current: importing that save writes it, then throws, so the next boot throws too | test/integration/saveLifecycle.test.ts › F-026 intended: the controller boots from that save (fresh or repaired) and its game ticks; F-026 intended: after importing that save fails, the game still boots (both expected fail) |
+| F-035 | test/integration/saveLifecycle.test.ts › F-035 current: after an unreadable save, the game starts fresh, ticks, and every save() returns false and writes nothing; F-035 current: wipe clears the block, so the next save is written | none yet: the notice is DOM, left to testing-user-flows |
+| F-036 | test/integration/saveLifecycle.test.ts › F-036 current: wipe removes the save but keeps the run records, the loot log and the loot start time | test/integration/saveLifecycle.test.ts › F-036 intended: after a wipe, the loot log holds only the fresh game's records (expected fail) |
+| F-037 | src/sim/prestige.test.ts › F-037 current: three loops with no tick each count a prestige and grow the heirloom; F-037 current: a standing run at its first second can be replanted directly | src/sim/prestige.test.ts › F-037 intended: a run with no play cannot be pulled back or replanted for a prestige (expected fail) |
+| F-040 | src/sim/barricade.test.ts › F-040 current: a line vanguard that falls right after the trigger waits its full respawn | src/sim/barricade.test.ts › F-040 intended: a line vanguard that falls within 10 s of the trigger returns at once (expected fail) |
+| F-044 | test/integration/telemetryWrites.test.ts › F-044 current: with DEV false, Replant writes a run record and a save flushes the buffered loot records; F-044 current: every save rewrites the whole loot log | test/integration/telemetryWrites.test.ts › F-044 intended: with DEV false, no telemetry key is written (expected fail; pins the "shipped builds don't log" branch of the owner decision) |
