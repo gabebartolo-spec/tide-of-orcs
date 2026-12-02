@@ -10,7 +10,7 @@ sources:
   - src/frameGuard.ts
   - src/render/quality.ts
   - src/ui/fullscreen.ts
-related: [architecture/file-tree.md, intake-existing-docs.md, architecture/external-integrations.md, architecture/api-reference.md, domain/user-model.md, domain/features.md, domain/glossary.md, security/security.md, security/authorization.md]
+related: [architecture/file-tree.md, intake-existing-docs.md, architecture/external-integrations.md, architecture/api-reference.md, domain/user-model.md, domain/features.md, domain/glossary.md, security/security.md, security/authorization.md, operations/configuration.md]
 ---
 # Data Model
 
@@ -32,7 +32,7 @@ The game has no server and no database. Everything it keeps lives in the browser
 | `tide.quality` | `src/render/quality.ts` `PREF_KEY` | `'high'`, `'low'` or `'auto'` | `quality.ts` | Anything else reads as `'auto'` |
 | `tide.fullscreen` | `src/ui/fullscreen.ts` `KEY` | `'off'` once the player leaves fullscreen from Settings | `fullscreen.ts` | None |
 
-The last four are small preference and diagnostic rows; `docs/operations/configuration.md` (not written yet) will own the three preference keys. Every access is wrapped in `try`, so blocked or full storage drops the write silently: `writeSave` returns `false`, the others ignore it.
+The last four are small preference and diagnostic rows; this table stays the one list of keys, and [configuration.md](../operations/configuration.md) summarizes the three preference keys and links here. Every access is wrapped in `try`, so blocked or full storage drops the write silently: `writeSave` returns `false`, the others ignore it.
 
 The save is written by `GameController.save`: every 20 s from the frame loop (`src/main.ts`), on `pagehide`, `beforeunload` and a hidden tab (`src/saveTriggers.ts::bindSaveTriggers`), and after each intent that changed something (buy, replant, equip and the rest in `src/game.ts`). Each save also flushes the buffered loot log.
 
@@ -305,3 +305,4 @@ None of these is re-checked when a save loads (F-027). The intents re-check some
 ## Accuracy audit
 
 - 2026-12-03, at 268aded: re-read every field, type, constraint and writer above against `src/save/schema.ts`, `src/save/migrate.ts`, `src/save/storage.ts`, `src/save/telemetry.ts`, `src/sim/state.ts`, `src/data/loot.ts`, `src/sim/loot.ts`, `src/sim/lootRoll.ts`, `src/sim/achievements.ts`, `src/sim/heartwood.ts`, `src/sim/camp.ts`, `src/sim/stats.ts`, `src/sim/prestige.ts`, `src/sim/boss.ts`, `src/game.ts`, `src/main.ts`, `src/saveTriggers.ts`, `src/frameGuard.ts`, `src/render/quality.ts` and `src/ui/fullscreen.ts`. Found every storage key with `grep -rn localStorage src`. Counted the tables with grep over their declarations (132 nodes, 11 Heartwood nodes, 9 orc kinds, 9 roster bosses, 28 bases, 30 affixes, 10 sets, 11 mythics, 100 achievements, 31 cosmetics). Searched the types again for unflagged state, unlock and currency fields. F-026 was found by reading the load and import paths; no test has run it yet. Findings raised: F-026, F-027, F-028.
+- 2026-12-03, at 1bf6f21 (intake:document-config): corrected the Storage keys note, which said configuration.md would own the three preference keys. The owner chose to keep every key in this table; configuration.md only summarizes them and links here. Added configuration.md to `related:`.

@@ -12,7 +12,7 @@ sources:
   - src/main.ts
   - index.html
   - .github/workflows/*.yml
-related: [architecture/data-model.md, architecture/external-integrations.md, architecture/api-reference.md, domain/user-model.md, security/authorization.md]
+related: [architecture/data-model.md, architecture/external-integrations.md, architecture/api-reference.md, domain/user-model.md, security/authorization.md, operations/configuration.md]
 ---
 # Security Mechanisms
 
