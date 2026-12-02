@@ -55,6 +55,13 @@ until triaged.
 | F-043 | A pulled-back run shows the "wall fell" title after a reload or import, because the save does not keep the pull-back flag | Low | ui | open | intake:document-user-flow |
 | F-044 | Shipped builds keep writing the run and loot logs, and every save rewrites up to 5000 loot records, though only dev builds can export them | Low | telemetry | open | intake:document-analytics |
 | F-045 | Replant's tier clamp lets a non-numeric tier through, so `run.tier` becomes NaN and saves as null | Low | prestige | open | intake:testing-authorization |
+| F-046 | The desktop `app://` handler throws on a malformed percent-encoded path instead of answering it | Low | desktop | open | intake:testing-owasp |
+| F-047 | Neither target sets a Content-Security-Policy, and the desktop shell sets no permission handler | Low | config | open | intake:testing-owasp |
+| F-048 | Import reports "Save imported" and swaps the game when storage refused to write the imported save | Low | save | open | intake:testing-owasp |
+| F-049 | Dev dependency advisory: cross-spawn 7.0.6 (critical upstream), reached only by lint and build tools | Low | dependencies | open | intake:testing-owasp |
+| F-050 | Dev dependency advisory: tar 7.5.22 (high upstream), reached only by electron-builder at build time | Low | dependencies | open | intake:testing-owasp |
+| F-051 | Dev dependency advisory: minimatch 3.x/5.x/9.x/10.x (moderate upstream), reached only by lint and build tools | Low | dependencies | open | intake:testing-owasp |
+| F-052 | `buyHw` and `upgradeBuilding` throw a TypeError on an id outside their tables instead of refusing it | Low | sim | open | intake:testing-owasp |
 
 ## Open questions
 
@@ -62,6 +69,7 @@ until triaged.
 |---|---------|----------|----------------|
 | 1 | intake:document-api | The project has no router, so the operation inventory in `docs/architecture/api-reference.md` (34 rows) is hand-built from `desktop/main.cjs` and `src/game.ts::GameController`, with no listing command to check it against. Is any other entry point meant to count as an operation (for example the dev-only `window.__tide` handle, or the `main.ts` DOM handlers that call the intents)? | Owner confirmed on 2026-12-03: the Electron handlers plus every public GameController method and one row for the direct `settings` writes; `window.__tide` stays a Gotcha, not a row |
 | 2 | intake:document-authorization | The satchel, Deeds title and cosmetic intents (OP-013 to OP-020) have no run-state check, so `GameController` accepts them on a standing or boss-wave run. The UI offers them only on the Grove page, which opens only while the run has fallen (`src/ui/panel.ts::Panel`, `setMode('camp')`; its comment says "the tree and satchel are spent between runs"). In production nothing else calls the controller, so no player can use them mid-run today. The 2026-12-03 ruling covers the fallen state only. Is mid-run use meant to be allowed (INV-5)? | Owner answered on 2026-12-03: allowed by design; the intents stay unguarded because the UI is their only production caller. No finding |
+| 3 | intake:testing-owasp | Does itch.io's HTML5 game host give each game its own storage origin, or do several games share one origin (and so one `localStorage`)? If shared, another game on the same origin could write this game's save key, which the boot path loads unchecked into the same markup sinks as Import (F-041). The repo can't show which. | Rate what the repo shows: F-041 stays Medium. Ask the owner, or check itch.io's hosting documentation, before release; raise F-041 if the origin is shared. |
 
 ## Findings
 
@@ -349,11 +357,11 @@ until triaged.
   - `meta.loot.nextUid` is not checked against the uids in `items`; `rollDrop` mints `i<nextUid>` without looking, so a low `nextUid` mints a uid that already exists, against `Item.uid`'s comment "Unique within the save".
   - `equippedItems` looks each slot's uid up without checking the item's own slot, so an item can be worn in the wrong slot, or one uid in two slots counts its affixes twice.
   - Unknown ids in `meta.ach.earned` and cosmetics in `meta.ach.worn` are kept; `wearCosmetic` checks slot and ownership only on change.
-  - Tests confirm each of these loads as written through import (run levels, hw levels, path, run tier, `meta.tier` above its maximum, negative camp values and negative Glimmer, a `nextUid` collision, an item worn in the wrong slot, an unknown earned id, a never-earned title and a never-earned worn cosmetic).
+  - Tests confirm each of these loads as written through import (run levels, hw levels, path, run tier, `meta.tier` above its maximum, negative camp values and negative Glimmer, a `nextUid` collision, an item worn in the wrong slot, an unknown earned id, a never-earned title and a never-earned worn cosmetic). A stored `hw_orders` rank of 100000 makes `placeStandingOrders` call the vanguard pool's alloc 100000 times while the pool stays at 12 (test/integration/owasp/a10-exceptional.test.ts).
 - **Impact:** Only the player's own game, through a hand-edited save or an import string; wrong stats or duplicate items, no crash shown except the NaN stats.
 - **Recommendation:** Validate and clamp on load against the data tables (`NODES` max, `HW_NODES` costs, `PATHS`, `meta.tier`, building max, uid set, `SLOTS`, `ACH`, `COSMETIC_SLOT`).
 - **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
-- **Tests:** test/integration/authorization/matrix.test.ts (12 field-level import cases, each current plus intended, and the OP-032 rank-above-max rows)
+- **Tests:** test/integration/authorization/matrix.test.ts (12 field-level import cases, each current plus intended, and the OP-032 rank-above-max rows); test/integration/owasp/a10-exceptional.test.ts (hw_orders rank 100000, evidence only)
 
 ### F-028 Save-type comments that misstate their fields
 - **Severity:** Low (code comments). Row: Low, drift; no adjustment
@@ -383,7 +391,7 @@ until triaged.
 - **Impact:** If a later change adds a link or loads outside content, the OS would open any scheme it is given (a `file:` path or a custom protocol handler), not only web pages.
 - **Recommendation:** Open only `https:` URLs (or a fixed list of hosts) in `setWindowOpenHandler` and deny the rest.
 - **Surfaced in:** [architecture/external-integrations.md](architecture/external-integrations.md)
-- **Tests:** none: Electron main-process code, no test layer runs it; evidence: `grep -n "openExternal" desktop/main.cjs`
+- **Tests:** `test/unit/owasp/a01-desktop-shell.test.ts` (current and intended; `desktop/main.cjs` loaded against a fake `electron`, since the Electron binary is not installed)
 - **Update 2026-12-03 (intake:document-security):** F-041 shows a path to this handler: a crafted save string, once imported, runs script in the game page, and that script can call `window.open`. The rating stays Low here; F-041 carries the path. Also surfaced in [security/security.md](security/security.md).
 
 ### F-031 steamName has no runtime caller
@@ -489,12 +497,12 @@ until triaged.
 ### F-041 Imported item strings reach innerHTML unescaped
 - **Severity:** Medium (save). Row: Medium, a missing control has an exploit path shown in this app; no adjustment
 - **Status:** open
-- **Location:** `src/ui/satchel.ts::SatchelPane.render`, `src/ui/satchel.ts::SatchelPane.renderDetail`, `src/ui/satchel.ts::itemName`, `src/ui/satchel.ts::affixText`, `src/ui/glyphs.ts::glyph`, `src/ui/compare.ts::cmpSide`, `src/ui/panel.ts::Panel.lootBanner`, `src/save/storage.ts::importSave`
-- **What:** The satchel, compare plates and loot banner build their markup as template strings and assign it with `innerHTML`. Item fields that come straight from the save go into that markup with no escaping: `uid` and `rarity` as attribute and class values, and the raw `base`, `mythic` or affix id whenever it matches no data table (`itemName` and `affixText` fall back to the stored string). Import (`importSave`, then `migrate` and `loadState`) checks only the save's version and never checks the type or content of these fields (F-027). A save string written by someone else therefore puts its own markup, script included, into the game page once the player imports it and opens the satchel. In the web build that script runs with the game's origin and its `localStorage`. In the desktop build it can call `window.open`, which reaches `shell.openExternal` with any scheme (F-030). The page sets no Content-Security-Policy on either target. Found by reading the code; no test has run it yet. Reproduction: restricted file.
+- **Location:** `src/ui/satchel.ts::SatchelPane.render`, `src/ui/satchel.ts::SatchelPane.renderDetail`, `src/ui/satchel.ts::itemName`, `src/ui/satchel.ts::affixText`, `src/ui/glyphs.ts::glyph`, `src/ui/compare.ts::cmpSide`, `src/ui/panel.ts::Panel.lootBanner`, `src/ui/panel.ts::Panel.renderHw`, `src/ui/panel.ts::Panel.renderDetail`, `src/ui/camp.ts` (render), `src/save/storage.ts::importSave`, `src/game.ts::GameController` (constructor, boot load)
+- **What:** The satchel, compare plates and loot banner build their markup as template strings and assign it with `innerHTML`. Item fields that come straight from the save go into that markup with no escaping: `uid` and `rarity` as attribute and class values, and the raw `base`, `mythic` or affix id whenever it matches no data table (`itemName` and `affixText` fall back to the stored string). Import (`importSave`, then `migrate` and `loadState`) checks only the save's version and never checks the type or content of these fields (F-027). A save string written by someone else therefore puts its own markup, script included, into the game page once the player imports it and opens the satchel. Numeric fields are not type-checked either: a Heartwood rank on a multi-rank node (`meta.hwLevels`) or a Grove rank reaches `STR.hwRank` and `STR.rank`, and a material count (`meta.camp.mats`) reaches the camp pane. The Heartwood tree re-renders on import itself, and the Panel constructor renders the Heartwood tree and camp at boot, so these run without the satchel being opened. The stored save read at boot takes the same path as an import, so anything that can write the save key on the game's origin reaches the same sinks. In the web build that script runs with the game's origin and its `localStorage`. In the desktop build it can call `window.open`, which reaches `shell.openExternal` with any scheme (F-030). The page sets no Content-Security-Policy on either target. Unit and integration tests show each field passing through verbatim; the e2e layer runs it in the built page: the import, satchel and boot paths each set the page marker. Reproduction: restricted file.
 - **Impact:** A player who pastes a save string from someone else (a shared save, a "maxed save" post) runs that person's script in their game. That script can read or replace the player's save and other game storage, and in the desktop build can hand any URL to the OS. What else shares the web build's storage origin on itch.io is unknown from the repo.
 - **Recommendation:** Validate imported items against the data tables (`uid` shape, `RARITIES`, `BASES`, `MYTHICS`, `AFFIXES`, `SLOTS`) and drop or reject what fails, and escape every interpolated value in the UI's template strings (or build those nodes with `textContent`). Adding a Content-Security-Policy without `'unsafe-inline'` scripts to `index.html` would also stop injected inline handlers.
 - **Surfaced in:** [security/security.md](security/security.md)
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "innerHTML" src/ui/satchel.ts src/ui/compare.ts src/ui/panel.ts`
+- **Tests:** `test/unit/owasp/a05-injection.test.ts`, `test/integration/owasp/a05-import-injection.test.ts` (current); `test/e2e/owasp/a05-save-xss.spec.ts` (current and intended)
 
 ### F-042 Two UI strings never reach the screen
 - **Severity:** Low (ui strings). Row: Low, dead code; no adjustment
@@ -536,6 +544,76 @@ until triaged.
 - **Surfaced in:** [security/authorization.md](security/authorization.md) (OP-027)
 - **Tests:** test/integration/authorization/matrix.test.ts (OP-027 tier NaN current, and the intended `it.fails` twin)
 
+### F-046 The app:// handler throws on a malformed path
+- **Severity:** Low (desktop). Row: Low, wrong behavior with no exploit path shown; no adjustment
+- **Status:** open
+- **Location:** `desktop/main.cjs` (the `protocol.handle('app', …)` handler)
+- **What:** The handler decodes the request path with `decodeURIComponent` and no guard, so a path with a malformed percent-encoding throws a `URIError` out of the handler instead of returning a response. The page loads only its own files, so nothing in the shipped game sends such a path. The test runs the handler under a fake `electron` in Node; what Chromium does with the thrown request in the real shell is not tested. Reproduction: restricted file.
+- **Impact:** The request fails with whatever error Electron gives a throwing handler, not a clean 400 or 404. No file outside `dist/` is read.
+- **Recommendation:** Catch the decode error in the handler and answer with a 400 (or 404).
+- **Surfaced in:** intake:testing-owasp
+- **Tests:** `test/unit/owasp/a01-desktop-shell.test.ts` (F-046 current and intended)
+
+### F-047 No Content-Security-Policy and no permission handler
+- **Severity:** Low (config). Row: Low, hardening gap; F-041 carries the exploit path; no adjustment
+- **Status:** open
+- **Location:** `index.html`, `desktop/main.cjs`
+- **What:** `index.html` declares no Content-Security-Policy. The desktop `app://` handler adds no CSP header. itch.io sets the web target's response headers, and nothing in the repo shows a CSP there. The desktop shell never calls `setPermissionRequestHandler` or `setPermissionCheckHandler`, so Electron's defaults decide any permission a page asks for. Reproduction: restricted file.
+- **Impact:** Injected inline markup (F-041) runs unhindered on both targets. In the desktop build, a script running in the page meets Electron's default permission answers rather than a deny-all.
+- **Recommendation:** Add a CSP to `index.html` with `script-src 'self'` and no `'unsafe-inline'`, and have the desktop handler send it too. Add a permission request handler that denies everything the game does not use.
+- **Surfaced in:** intake:testing-owasp
+- **Tests:** `test/unit/owasp/a02-misconfiguration.test.ts`, `test/unit/owasp/a01-desktop-shell.test.ts` (F-047 current and intended)
+
+### F-048 Import reports success when storage refused the write
+- **Severity:** Low (save). Row: Low, wrong behavior; the old save comes back on reload; no adjustment
+- **Status:** open
+- **Location:** `src/game.ts::GameController.importSave`, `src/ui/panel.ts::Panel.importSave`
+- **What:** `GameController.importSave` loads the imported save into the game and calls `save()`, but ignores its result. When the browser refuses the write (storage full or blocked), the import returns normally, `Panel.importSave` toasts "Save imported" and the game shows the imported save, while storage still holds the old one. Reproduction: restricted file.
+- **Impact:** The player believes the import is stored. On the next reload the previous save comes back, and progress made since the import is lost if later saves fail too.
+- **Recommendation:** Have `importSave` check `save()` and report a failed write, either by throwing so the panel toasts an error or by returning a result the panel shows.
+- **Surfaced in:** intake:testing-owasp
+- **Tests:** `test/integration/owasp/a10-exceptional.test.ts` (F-048 current and intended)
+
+### F-049 Dev dependency advisory: cross-spawn
+- **Severity:** Low (dependencies). Row: critical upstream, Low here: a dev and build tool only, with arguments from repo config, so no path from the app is shown
+- **Status:** open
+- **Location:** `package-lock.json` (cross-spawn 7.0.6 via eslint, builder-util and @electron/rebuild)
+- **What:** npm audit flags cross-spawn 7.0.6 (fixed in 7.1.0). It runs only in lint and desktop packaging, never in the shipped game. Reproduction: restricted file.
+- **Impact:** None shown for players. A developer machine runs it only with repo-controlled arguments.
+- **Recommendation:** Update the parents (eslint, electron-builder) when fixed versions are available, or add an `overrides` entry for cross-spawn ≥7.1.0.
+- **Surfaced in:** intake:testing-owasp
+- **Tests:** none: dev/build-only dependency advisory, no path from the app; evidence: `npm audit --json`
+
+### F-050 Dev dependency advisory: tar
+- **Severity:** Low (dependencies). Row: high upstream, Low here: build-time only, and it extracts no untrusted archive in this repo
+- **Status:** open
+- **Location:** `package-lock.json` (tar 7.5.22 via app-builder-lib and node-gyp)
+- **What:** npm audit flags tar 7.5.22 (fixed in 8.0.2). It runs only when electron-builder packages the desktop app. Reproduction: restricted file.
+- **Impact:** None shown for players.
+- **Recommendation:** Update electron-builder when it moves to tar ≥8.0.2, or add an override.
+- **Surfaced in:** intake:testing-owasp
+- **Tests:** none: dev/build-only dependency advisory, no path from the app; evidence: `npm audit --json`
+
+### F-051 Dev dependency advisory: minimatch
+- **Severity:** Low (dependencies). Row: moderate upstream, Low here: lint and build globs from repo config only
+- **Status:** open
+- **Location:** `package-lock.json` (minimatch 3.1.5, 5.1.9, 9.0.9 and 10.2.6 via eslint, typescript-eslint and electron-builder)
+- **What:** npm audit flags several minimatch versions (fixed in 11.0.8). The patterns they match come from repo config only. Reproduction: restricted file.
+- **Impact:** None shown for players.
+- **Recommendation:** Update the parent tools as fixed versions land.
+- **Surfaced in:** intake:testing-owasp
+- **Tests:** none: dev/build-only dependency advisory, no path from the app; evidence: `npm audit --json`
+
+### F-052 buyHw and upgradeBuilding throw on an unknown id
+- **Severity:** Low (sim). Row: Low, wrong behavior reachable only by the player's own tampering; no adjustment
+- **Status:** open
+- **Location:** `src/sim/heartwood.ts::hwCost`, `src/sim/camp.ts::campCost`
+- **What:** `hwCost` and `campCost` index `HW_NODE[id]` and `BUILDING[id]` and read `.costs` without checking the entry exists. So `buyHw` and `upgradeBuilding` throw a `TypeError` for any id outside their tables, prototype keys included, where every other intent returns false. They throw before changing anything. The UI passes only ids from the tables. Reproduction: restricted file.
+- **Impact:** None for a normal player. A tampered button or a dev-build console call gets an uncaught error, not a refusal.
+- **Recommendation:** Look ids up with an own-property check and return false when missing, as `buy` effectively does.
+- **Surfaced in:** intake:testing-owasp
+- **Tests:** `test/integration/owasp/a10-exceptional.test.ts` (F-052 current and intended)
+
 ## Test coverage
 
 | ID | Characterization test | Intended-behavior test |
@@ -543,10 +621,19 @@ until triaged.
 | F-007 | test/unit/parity/skillTree.parity.test.ts › F-007 current: the doc adds the wall-look sentence the node desc lacks | test/unit/parity/skillTree.parity.test.ts › F-007 intended: the timber row mirrors the node desc exactly (expected fail) |
 | F-026 | test/integration/saveLifecycle.test.ts › F-026 current: a stored save whose meta.ach lacks earned makes the constructor throw, with no load-failed block; F-026 current: importing that save writes it, then throws, so the next boot throws too | test/integration/saveLifecycle.test.ts › F-026 intended: the controller boots from that save (fresh or repaired) and its game ticks; F-026 intended: after importing that save fails, the game still boots (both expected fail) |
 | F-027 | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-current; OP-032-player <field>-F-027-current (12 fields) | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-intended; OP-032-player <field>-F-027-intended (expected fail) |
+| F-030 | `test/unit/owasp/a01-desktop-shell.test.ts::F-030 passes a URL of any scheme to shell.openExternal (current)` | `test/unit/owasp/a01-desktop-shell.test.ts::F-030 passes only https URLs to shell.openExternal (intended)` |
 | F-035 | test/integration/saveLifecycle.test.ts › F-035 current: after an unreadable save, the game starts fresh, ticks, and every save() returns false and writes nothing; F-035 current: wipe clears the block, so the next save is written | none yet: the notice is DOM, left to testing-user-flows |
 | F-036 | test/integration/saveLifecycle.test.ts › F-036 current: wipe removes the save but keeps the run records, the loot log and the loot start time | test/integration/saveLifecycle.test.ts › F-036 intended: after a wipe, the loot log holds only the fresh game's records (expected fail) |
 | F-037 | src/sim/prestige.test.ts › F-037 current: three loops with no tick each count a prestige and grow the heirloom; F-037 current: a standing run at its first second can be replanted directly | src/sim/prestige.test.ts › F-037 intended: a run with no play cannot be pulled back or replanted for a prestige (expected fail) |
 | F-038 | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-current (player, standing, boss-wave, fallen) | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-intended (4, expected fail) |
 | F-040 | src/sim/barricade.test.ts › F-040 current: a line vanguard that falls right after the trigger waits its full respawn | src/sim/barricade.test.ts › F-040 intended: a line vanguard that falls within 10 s of the trigger returns at once (expected fail) |
+| F-041 | `test/unit/owasp/a05-injection.test.ts` (7 "F-041 … (current)"), `test/integration/owasp/a05-import-injection.test.ts` (4 "F-041 … (current)"), `test/e2e/owasp/a05-save-xss.spec.ts` (3 "F-041 … (current)") | `test/e2e/owasp/a05-save-xss.spec.ts` (3 `test.fixme` "F-041 … never runs … (intended)") |
 | F-044 | test/integration/telemetryWrites.test.ts › F-044 current: with DEV false, Replant writes a run record and a save flushes the buffered loot records; F-044 current: every save rewrites the whole loot log | test/integration/telemetryWrites.test.ts › F-044 intended: with DEV false, no telemetry key is written (expected fail; pins the "shipped builds don't log" branch of the owner decision) |
 | F-045 | test/integration/authorization/matrix.test.ts › OP-027-fallen tier not a number-F-045-current | test/integration/authorization/matrix.test.ts › OP-027-fallen tier not a number-F-045-intended (expected fail) |
+| F-046 | `test/unit/owasp/a01-desktop-shell.test.ts::F-046 throws a URIError on a malformed percent-encoded path (current)` | `test/unit/owasp/a01-desktop-shell.test.ts::F-046 answers a malformed percent-encoded path with a 400 or 404 response (intended)` |
+| F-047 | `test/unit/owasp/a02-misconfiguration.test.ts::F-047 index.html declares no Content-Security-Policy (current)`; `test/unit/owasp/a01-desktop-shell.test.ts::F-047 sets no permission request handler (current)` | `a02-misconfiguration.test.ts::F-047 index.html declares a Content-Security-Policy without inline script (intended)`; `a01-desktop-shell.test.ts::F-047 sets a permission request handler (intended)`; `a01-desktop-shell.test.ts::F-047 the desktop target serves the page with a Content-Security-Policy header or meta (intended)` |
+| F-048 | `test/integration/owasp/a10-exceptional.test.ts::F-048 import returns normally and swaps the game while storage keeps the old save (current)` | `test/integration/owasp/a10-exceptional.test.ts::F-048 a refused write is reported to the caller, or the import leaves the game and storage in step (intended)` |
+| F-049 | none: dev/build-only advisory | none |
+| F-050 | none: dev/build-only advisory | none |
+| F-051 | none: dev/build-only advisory | none |
+| F-052 | `test/integration/owasp/a10-exceptional.test.ts::F-052 buyHw and upgradeBuilding throw a TypeError for an id outside their tables, changing nothing (current)` | `test/integration/owasp/a10-exceptional.test.ts::F-052 buyHw and upgradeBuilding refuse an id outside their tables without throwing (intended)` |
