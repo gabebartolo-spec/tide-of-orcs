@@ -343,7 +343,7 @@ until triaged.
 - **Impact:** Only the player's own game. A save edited by hand, or an import string built from one, leaves a game that won't start until the player clears site storage in the browser's developer tools; the Settings wipe and import controls never mount. The save itself is kept, not lost.
 - **Recommendation:** Run the sweep inside the guarded load (or guard construction in `main.ts`), and deep-fill nested objects (`meta.loot`, `meta.ach`, `meta.camp`, `run.ach`) from their fresh factories on load; in `importSave`, build and sweep before writing.
 - **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
-- **Tests:** test/integration/saveLifecycle.test.ts (2 characterization + 2 intended, expected fail)
+- **Tests:** test/integration/saveLifecycle.test.ts (2 characterization + 2 intended, expected fail); test/e2e/flows/boot-and-load.spec.ts (current, and intended `test.fail`)
 
 ### F-027 Load checks no saved value against its data table
 - **Severity:** Low (save). Row: Low, a hardening gap with no exploit path shown; no adjustment
@@ -442,7 +442,7 @@ until triaged.
 - **Impact:** A player whose save failed to load can play for hours and lose it all on close, unless they happen to export it (OP-031 still works). The original save stays safe under the backup key.
 - **Recommendation:** Show a notice while writes are blocked (read `saveLoadFailed` in the panel) that offers Export, Import and Wipe.
 - **Surfaced in:** [domain/user-model.md](domain/user-model.md)
-- **Tests:** test/integration/saveLifecycle.test.ts (characterization); intended test pending testing-user-flows
+- **Tests:** test/integration/saveLifecycle.test.ts and test/integration/flows/boot-and-load.test.ts (characterization); test/e2e/flows/boot-and-load.spec.ts (current, and intended `test.fail`: a visible notice that saves are blocked)
 
 ### F-036 Wipe keeps the old game's telemetry
 - **Severity:** Low (save). Row: Low, inconsistency; no adjustment
@@ -472,7 +472,7 @@ until triaged.
 - **Impact:** None in play today. The sim and the UI disagree on who may call OP-015, so a later reader of `meta.loot.heirloom` that skips the node check would act on a heirloom the player never unlocked.
 - **Recommendation:** Check `hw_heirloom` in `toggleHeirloom`, or document that the name is inert until the node is bought.
 - **Surfaced in:** [domain/features.md](domain/features.md)
-- **Tests:** test/integration/authorization/matrix.test.ts (the OP-015 current rows and 4 intended `it.fails` twins)
+- **Tests:** test/integration/authorization/matrix.test.ts (the OP-015 current rows and 4 intended `it.fails` twins); test/e2e/flows/between-runs.spec.ts (UI half: no "Make heirloom" without the node, current; with the node it stores the heirloom)
 
 ### F-039 CLAUDE.md describes a starlight vanguard rally the game no longer has
 - **Severity:** Low (docs). Row: Low, drift; no adjustment
@@ -512,17 +512,17 @@ until triaged.
 - **Impact:** None for the player. A copy edit to either string changes nothing on screen, which can mislead whoever edits it.
 - **Recommendation:** Delete both keys and the constructor's `campTitle` write, or put them back into use if the copy is wanted.
 - **Surfaced in:** [flows/user-flow.md](flows/user-flow.md)
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -rn "STR.fallenBtn\|STR.campTitle" src`
+- **Tests:** test/e2e/flows/between-runs.spec.ts (current, and intended `test.fail`; checks only inside `#fallen`, since "Replant the grove" is also an achievement rule on the Deeds tab)
 
 ### F-043 Pulled-back run shows the fall title after a reload
 - **Severity:** Low (ui). Row: Low, wrong behavior that stores nothing; no adjustment
 - **Status:** open
 - **Location:** `src/ui/panel.ts::Panel.showFallen`, `src/ui/panel.ts::Panel` (constructor and the import handler), `src/sim/prestige.ts::pullBack`
-- **What:** `showFallen(chosen)` titles the fallen overlay "You leave the wall standing" only when the live `barricadeFell` event carries `chosen: true` (Pull back, OP-024). The `chosen` flag lives only on that event; the save does not keep it. When a fallen save is shown at boot (`Panel` constructor) or after an import, `showFallen()` is called with no argument, so a run the player pulled back shows the fall title instead.
+- **What:** `showFallen(chosen)` titles the fallen overlay "You leave the wall standing" only when the live `barricadeFell` event carries `chosen: true` (Pull back, OP-024). The `chosen` flag lives only on that event; the save does not keep it. When a fallen save is shown at boot (`Panel` constructor) or after an import, `showFallen()` is called with no argument, so a run the player pulled back shows the fall title instead. The stored `run.barHp` already tells the endings apart: 0 after a wall fall (`src/sim/barricade.ts`) and `barMax` after Pull back, confirmed by test/integration/flows/ending-a-run.test.ts "F-043 evidence".
 - **Impact:** The player who chose to leave sees the overlay say the wall fell after a reload or import. Nothing stored is wrong.
 - **Recommendation:** Keep whether the run was pulled back in the run state (with a save migration) and pass it to `showFallen` on the boot and import paths.
 - **Surfaced in:** [flows/user-flow.md](flows/user-flow.md); owner chose to track it on 2026-12-03
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "showFallen" src/ui/panel.ts`
+- **Tests:** test/integration/flows/ending-a-run.test.ts (current, and the barHp evidence); test/e2e/flows/ending-a-run.spec.ts (current after a reload and after export and import, intended `test.fail`, and the wall-fall guard)
 
 ### F-044 Shipped builds keep writing a log only dev builds can export
 - **Severity:** Low (telemetry). Row: Low, dead code; no adjustment
@@ -572,7 +572,7 @@ until triaged.
 - **Impact:** The player believes the import is stored. On the next reload the previous save comes back, and progress made since the import is lost if later saves fail too.
 - **Recommendation:** Have `importSave` check `save()` and report a failed write, either by throwing so the panel toasts an error or by returning a result the panel shows.
 - **Surfaced in:** intake:testing-owasp
-- **Tests:** `test/integration/owasp/a10-exceptional.test.ts` (F-048 current and intended)
+- **Tests:** `test/integration/owasp/a10-exceptional.test.ts` (F-048 current and intended); test/e2e/flows/settings-and-save.spec.ts (UI half: the toast says "Save imported" and a reload brings the old save back; current, and intended `test.fail`)
 
 ### F-049 Dev dependency advisory: cross-spawn
 - **Severity:** Low (dependencies). Row: critical upstream, Low here: a dev and build tool only, with arguments from repo config, so no path from the app is shown
@@ -619,20 +619,22 @@ until triaged.
 | ID | Characterization test | Intended-behavior test |
 |----|-----------------------|------------------------|
 | F-007 | test/unit/parity/skillTree.parity.test.ts › F-007 current: the doc adds the wall-look sentence the node desc lacks | test/unit/parity/skillTree.parity.test.ts › F-007 intended: the timber row mirrors the node desc exactly (expected fail) |
-| F-026 | test/integration/saveLifecycle.test.ts › F-026 current: a stored save whose meta.ach lacks earned makes the constructor throw, with no load-failed block; F-026 current: importing that save writes it, then throws, so the next boot throws too | test/integration/saveLifecycle.test.ts › F-026 intended: the controller boots from that save (fresh or repaired) and its game ticks; F-026 intended: after importing that save fails, the game still boots (both expected fail) |
+| F-026 | test/integration/saveLifecycle.test.ts › F-026 current: a stored save whose meta.ach lacks earned makes the constructor throw, with no load-failed block; F-026 current: importing that save writes it, then throws, so the next boot throws too; test/e2e/flows/boot-and-load.spec.ts › F-026 current | test/integration/saveLifecycle.test.ts › F-026 intended: the controller boots from that save (fresh or repaired) and its game ticks; F-026 intended: after importing that save fails, the game still boots (both expected fail); test/e2e/flows/boot-and-load.spec.ts › F-026 intended (test.fail) |
 | F-027 | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-current; OP-032-player <field>-F-027-current (12 fields) | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-intended; OP-032-player <field>-F-027-intended (expected fail) |
 | F-030 | `test/unit/owasp/a01-desktop-shell.test.ts::F-030 passes a URL of any scheme to shell.openExternal (current)` | `test/unit/owasp/a01-desktop-shell.test.ts::F-030 passes only https URLs to shell.openExternal (intended)` |
-| F-035 | test/integration/saveLifecycle.test.ts › F-035 current: after an unreadable save, the game starts fresh, ticks, and every save() returns false and writes nothing; F-035 current: wipe clears the block, so the next save is written | none yet: the notice is DOM, left to testing-user-flows |
+| F-035 | test/integration/saveLifecycle.test.ts › F-035 current: after an unreadable save, the game starts fresh, ticks, and every save() returns false and writes nothing; F-035 current: wipe clears the block, so the next save is written; test/integration/flows/boot-and-load.test.ts › F-035 current; test/e2e/flows/boot-and-load.spec.ts › F-035 current | test/e2e/flows/boot-and-load.spec.ts › F-035 intended: a visible notice offers Export, Import, Wipe (test.fail) |
 | F-036 | test/integration/saveLifecycle.test.ts › F-036 current: wipe removes the save but keeps the run records, the loot log and the loot start time | test/integration/saveLifecycle.test.ts › F-036 intended: after a wipe, the loot log holds only the fresh game's records (expected fail) |
 | F-037 | src/sim/prestige.test.ts › F-037 current: three loops with no tick each count a prestige and grow the heirloom; F-037 current: a standing run at its first second can be replanted directly | src/sim/prestige.test.ts › F-037 intended: a run with no play cannot be pulled back or replanted for a prestige (expected fail) |
-| F-038 | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-current (player, standing, boss-wave, fallen) | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-intended (4, expected fail) |
+| F-038 | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-current (player, standing, boss-wave, fallen); test/e2e/flows/between-runs.spec.ts › F-038 UI half (no Make heirloom without the node) | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-intended (4, expected fail) |
 | F-040 | src/sim/barricade.test.ts › F-040 current: a line vanguard that falls right after the trigger waits its full respawn | src/sim/barricade.test.ts › F-040 intended: a line vanguard that falls within 10 s of the trigger returns at once (expected fail) |
 | F-041 | `test/unit/owasp/a05-injection.test.ts` (7 "F-041 … (current)"), `test/integration/owasp/a05-import-injection.test.ts` (4 "F-041 … (current)"), `test/e2e/owasp/a05-save-xss.spec.ts` (3 "F-041 … (current)") | `test/e2e/owasp/a05-save-xss.spec.ts` (3 `test.fixme` "F-041 … never runs … (intended)") |
+| F-042 | test/e2e/flows/between-runs.spec.ts › F-042 current: neither string shows inside `#fallen` or `#camp-title` | test/e2e/flows/between-runs.spec.ts › F-042 intended: each key is deleted from STR or its text shows (test.fail) |
+| F-043 | test/integration/flows/ending-a-run.test.ts › F-043 current, F-043 evidence; test/e2e/flows/ending-a-run.spec.ts › F-043 current (reload; export and import) | test/e2e/flows/ending-a-run.spec.ts › F-043 intended: a pulled-back run keeps its title after reload (test.fail) |
 | F-044 | test/integration/telemetryWrites.test.ts › F-044 current: with DEV false, Replant writes a run record and a save flushes the buffered loot records; F-044 current: every save rewrites the whole loot log | test/integration/telemetryWrites.test.ts › F-044 intended: with DEV false, no telemetry key is written (expected fail; pins the "shipped builds don't log" branch of the owner decision) |
 | F-045 | test/integration/authorization/matrix.test.ts › OP-027-fallen tier not a number-F-045-current | test/integration/authorization/matrix.test.ts › OP-027-fallen tier not a number-F-045-intended (expected fail) |
 | F-046 | `test/unit/owasp/a01-desktop-shell.test.ts::F-046 throws a URIError on a malformed percent-encoded path (current)` | `test/unit/owasp/a01-desktop-shell.test.ts::F-046 answers a malformed percent-encoded path with a 400 or 404 response (intended)` |
 | F-047 | `test/unit/owasp/a02-misconfiguration.test.ts::F-047 index.html declares no Content-Security-Policy (current)`; `test/unit/owasp/a01-desktop-shell.test.ts::F-047 sets no permission request handler (current)` | `a02-misconfiguration.test.ts::F-047 index.html declares a Content-Security-Policy without inline script (intended)`; `a01-desktop-shell.test.ts::F-047 sets a permission request handler (intended)`; `a01-desktop-shell.test.ts::F-047 the desktop target serves the page with a Content-Security-Policy header or meta (intended)` |
-| F-048 | `test/integration/owasp/a10-exceptional.test.ts::F-048 import returns normally and swaps the game while storage keeps the old save (current)` | `test/integration/owasp/a10-exceptional.test.ts::F-048 a refused write is reported to the caller, or the import leaves the game and storage in step (intended)` |
+| F-048 | `test/integration/owasp/a10-exceptional.test.ts::F-048 import returns normally and swaps the game while storage keeps the old save (current)`; test/e2e/flows/settings-and-save.spec.ts › F-048 UI current | `test/integration/owasp/a10-exceptional.test.ts::F-048 a refused write is reported to the caller, or the import leaves the game and storage in step (intended)`; test/e2e/flows/settings-and-save.spec.ts › F-048 UI intended (test.fail) |
 | F-049 | none: dev/build-only advisory | none |
 | F-050 | none: dev/build-only advisory | none |
 | F-051 | none: dev/build-only advisory | none |
