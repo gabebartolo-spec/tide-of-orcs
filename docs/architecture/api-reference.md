@@ -11,7 +11,7 @@ sources:
   - src/ui/camp.ts
   - src/ui/achievements.ts
   - src/ui/paths.ts
-related: [architecture/external-integrations.md, architecture/data-model.md, architecture/file-tree.md]
+related: [architecture/external-integrations.md, architecture/data-model.md, architecture/file-tree.md, domain/user-model.md]
 ---
 # API Reference
 

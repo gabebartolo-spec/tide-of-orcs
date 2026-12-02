@@ -44,6 +44,8 @@ until triaged.
 | F-032 | The itch release workflow installs butler `LATEST`, unpinned and unchecked | Low | build | open | intake:document-integrations |
 | F-033 | CLAUDE.md and ARCHITECTURE say GameController is the only caller into `sim/`; `ui/` and `render/` call pure sim helpers directly | Low | docs | open | intake:document-api |
 | F-034 | `GameController.castFireball` and `canPullBack` have no caller; `canReplant` is called only by its test | Low | code | open | intake:document-api |
+| F-035 | After a failed load nothing tells the player that saves are blocked; `saveLoadFailed` is read only by tests | Low | save | open | intake:document-user-model |
+| F-036 | Wipe leaves the old game's run telemetry, loot log and loot start time, so the fresh game's log continues the old one | Low | save | open | intake:document-user-model |
 
 ## Open questions
 
@@ -411,6 +413,26 @@ until triaged.
 - **Recommendation:** Remove the three methods, or wire them to the UI if a caller is planned.
 - **Surfaced in:** [architecture/api-reference.md](architecture/api-reference.md)
 - **Tests:** none: dead code, nothing to run; evidence: `grep -rnE "\.(castFireball|canPullBack|canReplant)\(" --include=*.ts --include=*.mjs --include=*.js --include=*.cjs . | grep -v node_modules`
+
+### F-035 Nothing tells the player that saves are blocked after a failed load
+- **Severity:** Low (save). Row: Low, wrong behavior under a rule nobody wrote down (no doc says the player must be told); no adjustment
+- **Status:** open
+- **Location:** `src/save/storage.ts::saveLoadFailed`, `src/game.ts::GameController.save`
+- **What:** When the stored save fails to parse, migrate or load, `readSave` or `markLoadFailed` sets the load-failed flag, the game starts fresh and `writeSave` refuses every write until the player wipes or imports (intended, ARCHITECTURE §Save, TB-199). `saveLoadFailed` is the only reader of the flag, and only `src/save/storage.test.ts` and `src/gameLoad.test.ts` call it. `GameController.save` returns false while blocked, and no caller in `src/` reads that result. So the UI shows nothing, and a session played after a failed load is not saved.
+- **Impact:** A player whose save failed to load can play for hours and lose it all on close, unless they happen to export it (OP-031 still works). The original save stays safe under the backup key.
+- **Recommendation:** Show a notice while writes are blocked (read `saveLoadFailed` in the panel) that offers Export, Import and Wipe.
+- **Surfaced in:** [domain/user-model.md](domain/user-model.md)
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -rn "saveLoadFailed" src`
+
+### F-036 Wipe keeps the old game's telemetry
+- **Severity:** Low (save). Row: Low, inconsistency; no adjustment
+- **Status:** open
+- **Location:** `src/game.ts::GameController.wipe`, `src/save/storage.ts::clearSave`
+- **What:** The comment on `GameController.wipe` says it "drops the buffered loot telemetry too, so a fresh game never logs the old one's drops". `clearSave` removes only `tide-of-orcs-v1`. The run records (`tide-of-orcs-telemetry`), the loot log (`tide-of-orcs-loot-log`) and the loot start time (`tide-of-orcs-telemetry-start`) stay, so after a wipe the exported telemetry (OP-028) holds the old game's runs and drops, and the fresh game's `min` values count from the old game's first drop.
+- **Impact:** Balance and loot logs exported after a wipe mix two games. It affects the dev-build export only; play is unaffected.
+- **Recommendation:** Decide whether a wipe should clear the three telemetry keys. If it should, clear them in `wipe`; if not, reword the comment so it covers only the buffered records.
+- **Surfaced in:** [domain/user-model.md](domain/user-model.md)
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "removeItem" src/save/storage.ts src/save/telemetry.ts`
 
 ## Test coverage
 
