@@ -38,6 +38,10 @@ until triaged.
 | F-026 | A save with a partial nested object loads, then throws outside the load guard, so the game no longer boots | Medium | save | open | intake:document-data-model |
 | F-027 | Load checks no saved value against its data table (ranks, path, tier, building level, uids, equipped slots, achievement ids) | Low | save | open | intake:document-data-model |
 | F-028 | Three save-type comments misstate their fields (`RunState.thunder`, the Stats set-bonus group, the `data/loot.ts` header) | Low | code comments | open | intake:document-data-model |
+| F-029 | Committed Meshy task records hold signed asset links, most valid until 2126 | Low | secrets | open | intake:document-integrations |
+| F-030 | The desktop shell hands any `window.open` URL to the OS with no allowlist | Low | desktop | open | intake:document-integrations |
+| F-031 | `steamName` is used only by its test; no Steam integration calls it | Low | code | open | intake:document-integrations |
+| F-032 | The itch release workflow installs butler `LATEST`, unpinned and unchecked | Low | build | open | intake:document-integrations |
 
 ## Open questions
 
@@ -344,6 +348,46 @@ until triaged.
 - **Recommendation:** Correct the three comments.
 - **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
 - **Tests:** none: comment drift, nothing to run; evidence: `grep -n "stored charges\|0 = off\|land in TB-091" src/sim/state.ts src/sim/stats.ts src/data/loot.ts`
+
+### F-029 Committed Meshy task records hold signed asset links
+- **Severity:** Low (secrets). Row: Low, hardening gap with no exploit path shown; no adjustment
+- **Status:** open
+- **Location:** `meshy_output/` (the `task_*.json` files that `meshy_output/run_props.sh` and `meshy_output/run_img.sh` save)
+- **What:** The Meshy task records committed under `meshy_output/` keep the signed download links Meshy returned for each job's model, thumbnail, texture and reference image. Most of those links stay valid for about a hundred years, so anyone who can read the repo can download those files from Meshy's storage without the Meshy login. The files they open are generated props and reference images; the props are already committed as `.glb` in the same folder. The links grant no access to the Meshy account itself. Reproduction: restricted file.
+- **Impact:** Whoever can clone or read the repo can fetch the Meshy outputs directly, including the reference images that are not committed. The account behind them is identifiable from the links.
+- **Recommendation:** Strip the signed links from the committed task records (keep id, status, prompt and credits), and have the two run scripts save the records outside git or drop the link fields before saving.
+- **Surfaced in:** [architecture/external-integrations.md](architecture/external-integrations.md)
+- **Tests:** none: committed data, nothing to run; evidence: `git grep -c "assets.meshy.ai" -- meshy_output`
+
+### F-030 The desktop shell opens any window.open URL in the OS
+- **Severity:** Low (desktop). Row: Low, hardening gap with no exploit path shown; no adjustment
+- **Status:** open
+- **Location:** `desktop/main.cjs::open`
+- **What:** The window-open handler passes every URL a page asks to open to `shell.openExternal`, whatever its scheme, and denies the in-app window. Nothing in `src/` or `index.html` opens a window or has a link, and the page loads only its own files, so no path to the handler is shown.
+- **Impact:** If a later change adds a link or loads outside content, the OS would open any scheme it is given (a `file:` path or a custom protocol handler), not only web pages.
+- **Recommendation:** Open only `https:` URLs (or a fixed list of hosts) in `setWindowOpenHandler` and deny the rest.
+- **Surfaced in:** [architecture/external-integrations.md](architecture/external-integrations.md)
+- **Tests:** none: Electron main-process code, no test layer runs it; evidence: `grep -n "openExternal" desktop/main.cjs`
+
+### F-031 steamName has no runtime caller
+- **Severity:** Low (code). Row: Low, dead code; no adjustment
+- **Status:** open
+- **Location:** `src/data/achievements.ts::steamName`
+- **What:** `steamName` maps an achievement id to its Steam API name (`ACH_` plus the id in upper case), as `docs/ACHIEVEMENTS.md` describes. Only `src/sim/achievements.test.ts` imports it. The repo has no Steamworks SDK or binding, and the Electron shell does not report achievements anywhere, so an achievement earned in the desktop build never reaches Steam.
+- **Impact:** A reader may take the mapping to mean Steam achievements work; they do not yet.
+- **Recommendation:** Keep it as preparation and say so in its comment, or remove it until a Steamworks binding lands.
+- **Surfaced in:** [architecture/external-integrations.md](architecture/external-integrations.md)
+- **Tests:** `src/sim/achievements.test.ts` covers the mapping itself; the missing caller is dead code with nothing to run; evidence: `grep -rn "steamName" src desktop`
+
+### F-032 The release workflow installs butler unpinned
+- **Severity:** Low (build). Row: Low, hardening gap with no exploit path shown; no adjustment
+- **Status:** open
+- **Location:** `.github/workflows/itch.yml` (the `Install butler` step)
+- **What:** The release job downloads butler from itch's `broth.itch.zone` channel `LATEST` on every run and runs it with the `BUTLER_API_KEY` secret in its environment. No version is pinned and no checksum is checked.
+- **Impact:** A changed or broken butler release changes what the release job runs, holding the itch API key, with no change in the repo.
+- **Recommendation:** Pin a butler version in the download URL and check its checksum before running it.
+- **Surfaced in:** [architecture/external-integrations.md](architecture/external-integrations.md)
+- **Tests:** none: CI setting, nothing to run; evidence: `grep -n "LATEST" .github/workflows/itch.yml`
 
 ## Test coverage
 

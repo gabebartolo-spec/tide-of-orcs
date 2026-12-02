@@ -13,7 +13,7 @@ sources:
   - sim/*.ts
   - desktop/main.cjs
   - .github/workflows/*.yml
-related: [intake-existing-docs.md, architecture/data-model.md]
+related: [intake-existing-docs.md, architecture/data-model.md, architecture/external-integrations.md]
 ---
 # File Tree
 
