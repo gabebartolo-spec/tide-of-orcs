@@ -15,7 +15,7 @@ sources:
   - src/save/storage.ts
   - src/ui/panel.ts
   - src/ui/satchel.ts
-related: [architecture/api-reference.md, domain/user-model.md, domain/features.md, security/security.md, architecture/data-model.md]
+related: [architecture/api-reference.md, domain/user-model.md, domain/features.md, security/security.md, architecture/data-model.md, flows/user-flow.md]
 ---
 # Authorization and Access Control
 

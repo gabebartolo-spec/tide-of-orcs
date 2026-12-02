@@ -51,6 +51,8 @@ until triaged.
 | F-039 | CLAUDE.md says the elf "rallies melee vanguard with starlight"; the vanguard line is free and respawns once Muster is bought | Low | docs | open | intake:document-glossary |
 | F-040 | Rootwarden's 6-piece text (satchel and BALANCE) promises free rallies for 10 s; the code returns the fallen line once, at once | Low | sets | open | intake:document-glossary |
 | F-041 | Item strings from an imported save reach `innerHTML` unescaped, so a crafted save string runs its own script in the game page | Medium | save | open | intake:document-security |
+| F-042 | Two UI strings never reach the screen: `STR.fallenBtn` has no reader and `STR.campTitle` is always overwritten | Low | ui strings | open | intake:document-user-flow |
+| F-043 | A pulled-back run shows the "wall fell" title after a reload or import, because the save does not keep the pull-back flag | Low | ui | open | intake:document-user-flow |
 
 ## Open questions
 
@@ -490,6 +492,26 @@ until triaged.
 - **Recommendation:** Validate imported items against the data tables (`uid` shape, `RARITIES`, `BASES`, `MYTHICS`, `AFFIXES`, `SLOTS`) and drop or reject what fails, and escape every interpolated value in the UI's template strings (or build those nodes with `textContent`). Adding a Content-Security-Policy without `'unsafe-inline'` scripts to `index.html` would also stop injected inline handlers.
 - **Surfaced in:** [security/security.md](security/security.md)
 - **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "innerHTML" src/ui/satchel.ts src/ui/compare.ts src/ui/panel.ts`
+
+### F-042 Two UI strings never reach the screen
+- **Severity:** Low (ui strings). Row: Low, dead code; no adjustment
+- **Status:** open
+- **Location:** `src/data/strings.ts::STR`, `src/ui/panel.ts::Panel.setMode`
+- **What:** `STR.fallenBtn` ("Replant the grove") is read nowhere in `src/`; the fallen overlay's button uses `STR.fallenToCamp`. `STR.campTitle` ("Between runs") is written to `#camp-title` in the `Panel` constructor, but the same constructor ends with `setMode('run')`, which sets `#camp-title` to `tabTitle(this.tab)`, and every later `setMode` and `setTab` call does the same. So the title never shows.
+- **Impact:** None for the player. A copy edit to either string changes nothing on screen, which can mislead whoever edits it.
+- **Recommendation:** Delete both keys and the constructor's `campTitle` write, or put them back into use if the copy is wanted.
+- **Surfaced in:** [flows/user-flow.md](flows/user-flow.md)
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -rn "STR.fallenBtn\|STR.campTitle" src`
+
+### F-043 Pulled-back run shows the fall title after a reload
+- **Severity:** Low (ui). Row: Low, wrong behavior that stores nothing; no adjustment
+- **Status:** open
+- **Location:** `src/ui/panel.ts::Panel.showFallen`, `src/ui/panel.ts::Panel` (constructor and the import handler), `src/sim/prestige.ts::pullBack`
+- **What:** `showFallen(chosen)` titles the fallen overlay "You leave the wall standing" only when the live `barricadeFell` event carries `chosen: true` (Pull back, OP-024). The `chosen` flag lives only on that event; the save does not keep it. When a fallen save is shown at boot (`Panel` constructor) or after an import, `showFallen()` is called with no argument, so a run the player pulled back shows the fall title instead.
+- **Impact:** The player who chose to leave sees the overlay say the wall fell after a reload or import. Nothing stored is wrong.
+- **Recommendation:** Keep whether the run was pulled back in the run state (with a save migration) and pass it to `showFallen` on the boot and import paths.
+- **Surfaced in:** [flows/user-flow.md](flows/user-flow.md); owner chose to track it on 2026-12-03
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "showFallen" src/ui/panel.ts`
 
 ## Test coverage
 
