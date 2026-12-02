@@ -53,6 +53,7 @@ until triaged.
 | F-041 | Item strings from an imported save reach `innerHTML` unescaped, so a crafted save string runs its own script in the game page | Medium | save | open | intake:document-security |
 | F-042 | Two UI strings never reach the screen: `STR.fallenBtn` has no reader and `STR.campTitle` is always overwritten | Low | ui strings | open | intake:document-user-flow |
 | F-043 | A pulled-back run shows the "wall fell" title after a reload or import, because the save does not keep the pull-back flag | Low | ui | open | intake:document-user-flow |
+| F-044 | Shipped builds keep writing the run and loot logs, and every save rewrites up to 5000 loot records, though only dev builds can export them | Low | telemetry | open | intake:document-analytics |
 
 ## Open questions
 
@@ -512,6 +513,16 @@ until triaged.
 - **Recommendation:** Keep whether the run was pulled back in the run state (with a save migration) and pass it to `showFallen` on the boot and import paths.
 - **Surfaced in:** [flows/user-flow.md](flows/user-flow.md); owner chose to track it on 2026-12-03
 - **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "showFallen" src/ui/panel.ts`
+
+### F-044 Shipped builds keep writing a log only dev builds can export
+- **Severity:** Low (telemetry). Row: Low, dead code; no adjustment
+- **Status:** open
+- **Location:** `src/game.ts::GameController.save`, `src/game.ts::GameController.replant`, `src/ui/panel.ts::Panel`
+- **What:** `GameController.replant` appends a run record (`appendTelemetry`) and every `GameController.save` appends the buffered loot records (`appendLoot`), which reads, extends and rewrites the whole `tide-of-orcs-loot-log` array (up to 5000 records) each time. Saves run every 20 s while the game loop runs, and on page hide. These writes happen in every build. The only way to read the data out, the "Download run log" button, is removed unless `import.meta.env.DEV` (director 26 Nov, TB-275), so in a shipped build the logs are written and never read.
+- **Impact:** Shipped players carry up to 500 run and 5000 loot records in localStorage, plus the cost of parsing and rewriting the loot log on each save. No harm to play is shown.
+- **Recommendation:** Decide whether shipped builds should log. If not, gate `appendTelemetry` and `appendLoot` (or the buffering in `logLoot`) on the same DEV flag the button uses; if so, say why in `src/save/telemetry.ts`.
+- **Surfaced in:** [operations/analytics-events.md](operations/analytics-events.md); owner chose to track it on 2026-12-03
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "appendLoot\|appendTelemetry\|import.meta.env.DEV" src/game.ts src/ui/panel.ts`
 
 ## Test coverage
 
