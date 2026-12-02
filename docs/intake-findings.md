@@ -54,6 +54,7 @@ until triaged.
 | F-042 | Two UI strings never reach the screen: `STR.fallenBtn` has no reader and `STR.campTitle` is always overwritten | Low | ui strings | open | intake:document-user-flow |
 | F-043 | A pulled-back run shows the "wall fell" title after a reload or import, because the save does not keep the pull-back flag | Low | ui | open | intake:document-user-flow |
 | F-044 | Shipped builds keep writing the run and loot logs, and every save rewrites up to 5000 loot records, though only dev builds can export them | Low | telemetry | open | intake:document-analytics |
+| F-045 | Replant's tier clamp lets a non-numeric tier through, so `run.tier` becomes NaN and saves as null | Low | prestige | open | intake:testing-authorization |
 
 ## Open questions
 
@@ -348,10 +349,11 @@ until triaged.
   - `meta.loot.nextUid` is not checked against the uids in `items`; `rollDrop` mints `i<nextUid>` without looking, so a low `nextUid` mints a uid that already exists, against `Item.uid`'s comment "Unique within the save".
   - `equippedItems` looks each slot's uid up without checking the item's own slot, so an item can be worn in the wrong slot, or one uid in two slots counts its affixes twice.
   - Unknown ids in `meta.ach.earned` and cosmetics in `meta.ach.worn` are kept; `wearCosmetic` checks slot and ownership only on change.
+  - Tests confirm each of these loads as written through import (run levels, hw levels, path, run tier, `meta.tier` above its maximum, negative camp values and negative Glimmer, a `nextUid` collision, an item worn in the wrong slot, an unknown earned id, a never-earned title and a never-earned worn cosmetic).
 - **Impact:** Only the player's own game, through a hand-edited save or an import string; wrong stats or duplicate items, no crash shown except the NaN stats.
 - **Recommendation:** Validate and clamp on load against the data tables (`NODES` max, `HW_NODES` costs, `PATHS`, `meta.tier`, building max, uid set, `SLOTS`, `ACH`, `COSMETIC_SLOT`).
 - **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "lv\[id\]\|Math.min(3" src/sim/stats.ts`
+- **Tests:** test/integration/authorization/matrix.test.ts (12 field-level import cases, each current plus intended, and the OP-032 rank-above-max rows)
 
 ### F-028 Save-type comments that misstate their fields
 - **Severity:** Low (code comments). Row: Low, drift; no adjustment
@@ -462,7 +464,7 @@ until triaged.
 - **Impact:** None in play today. The sim and the UI disagree on who may call OP-015, so a later reader of `meta.loot.heirloom` that skips the node check would act on a heirloom the player never unlocked.
 - **Recommendation:** Check `hw_heirloom` in `toggleHeirloom`, or document that the name is inert until the node is bought.
 - **Surfaced in:** [domain/features.md](domain/features.md)
-- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "hw_heirloom" src/sim/loot.ts src/sim/prestige.ts src/sim/achievements.ts src/ui/satchel.ts`
+- **Tests:** test/integration/authorization/matrix.test.ts (the OP-015 current rows and 4 intended `it.fails` twins)
 
 ### F-039 CLAUDE.md describes a starlight vanguard rally the game no longer has
 - **Severity:** Low (docs). Row: Low, drift; no adjustment
@@ -524,14 +526,27 @@ until triaged.
 - **Surfaced in:** [operations/analytics-events.md](operations/analytics-events.md); owner chose to track it on 2026-12-03
 - **Tests:** test/integration/telemetryWrites.test.ts (2 characterization + intended, expected fail)
 
+### F-045 Replant lets a non-numeric tier through its clamp
+- **Severity:** Low (prestige). Row: Low, wrong behavior reached only through the dev handle or an F-027 import; no adjustment
+- **Status:** open
+- **Location:** `src/sim/prestige.ts::replant`
+- **What:** `replant` clamps the chosen tier with `Math.min`/`Math.max`, which pass NaN through, so a non-numeric tier makes `run.tier` NaN; the save stores it as null. Reachable only through the dev `window.__tide` handle or an imported save (F-027). Reproduction: restricted file.
+- **Impact:** The player's own run gets a NaN tier; no harm to other data shown.
+- **Recommendation:** Reject non-finite tiers in `replant`, or default to `meta.tier`.
+- **Surfaced in:** [security/authorization.md](security/authorization.md) (OP-027)
+- **Tests:** test/integration/authorization/matrix.test.ts (OP-027 tier NaN current, and the intended `it.fails` twin)
+
 ## Test coverage
 
 | ID | Characterization test | Intended-behavior test |
 |----|-----------------------|------------------------|
 | F-007 | test/unit/parity/skillTree.parity.test.ts › F-007 current: the doc adds the wall-look sentence the node desc lacks | test/unit/parity/skillTree.parity.test.ts › F-007 intended: the timber row mirrors the node desc exactly (expected fail) |
 | F-026 | test/integration/saveLifecycle.test.ts › F-026 current: a stored save whose meta.ach lacks earned makes the constructor throw, with no load-failed block; F-026 current: importing that save writes it, then throws, so the next boot throws too | test/integration/saveLifecycle.test.ts › F-026 intended: the controller boots from that save (fresh or repaired) and its game ticks; F-026 intended: after importing that save fails, the game still boots (both expected fail) |
+| F-027 | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-current; OP-032-player <field>-F-027-current (12 fields) | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-intended; OP-032-player <field>-F-027-intended (expected fail) |
 | F-035 | test/integration/saveLifecycle.test.ts › F-035 current: after an unreadable save, the game starts fresh, ticks, and every save() returns false and writes nothing; F-035 current: wipe clears the block, so the next save is written | none yet: the notice is DOM, left to testing-user-flows |
 | F-036 | test/integration/saveLifecycle.test.ts › F-036 current: wipe removes the save but keeps the run records, the loot log and the loot start time | test/integration/saveLifecycle.test.ts › F-036 intended: after a wipe, the loot log holds only the fresh game's records (expected fail) |
 | F-037 | src/sim/prestige.test.ts › F-037 current: three loops with no tick each count a prestige and grow the heirloom; F-037 current: a standing run at its first second can be replanted directly | src/sim/prestige.test.ts › F-037 intended: a run with no play cannot be pulled back or replanted for a prestige (expected fail) |
+| F-038 | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-current (player, standing, boss-wave, fallen) | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-intended (4, expected fail) |
 | F-040 | src/sim/barricade.test.ts › F-040 current: a line vanguard that falls right after the trigger waits its full respawn | src/sim/barricade.test.ts › F-040 intended: a line vanguard that falls within 10 s of the trigger returns at once (expected fail) |
 | F-044 | test/integration/telemetryWrites.test.ts › F-044 current: with DEV false, Replant writes a run record and a save flushes the buffered loot records; F-044 current: every save rewrites the whole loot log | test/integration/telemetryWrites.test.ts › F-044 intended: with DEV false, no telemetry key is written (expected fail; pins the "shipped builds don't log" branch of the owner decision) |
+| F-045 | test/integration/authorization/matrix.test.ts › OP-027-fallen tier not a number-F-045-current | test/integration/authorization/matrix.test.ts › OP-027-fallen tier not a number-F-045-intended (expected fail) |
