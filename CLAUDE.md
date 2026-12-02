@@ -18,6 +18,7 @@ Let's Hunt Some Orc! is a relaxing incremental tower-defence game. A lone elf ar
 | `docs/ACHIEVEMENTS.md` | Every achievement: id, rule, event it listens to, cosmetic reward (DRAFT until the director approves) |
 | `docs/AGENT-TEAM.md` | How agent teams split work on this repo |
 | `docs/prototype.html` | The original concept: tone, look and the core loop. Frozen. Mechanics have deliberately diverged since (GDD §14), so don't port from it |
+| `docs/README.md` | Docs index: quickstart, every intake doc (architecture, domain, security, flows, operations) and each owner doc with its open findings from `docs/intake-findings.md` |
 
 Priority when things disagree: the docs (GDD, BALANCE, SKILL-TREE, ARCHITECTURE) → the code → the prototype. Docs marked `DRAFT` are proposals. **If you change behaviour, update the doc in the same commit**; docs drifted badly on 30–31 Oct because sessions skipped this. If you deliberately diverge from the prototype, add a row to GDD §14. Never edit `prototype.html`.
 
