@@ -46,6 +46,8 @@ until triaged.
 | F-034 | `GameController.castFireball` and `canPullBack` have no caller; `canReplant` is called only by its test | Low | code | open | intake:document-api |
 | F-035 | After a failed load nothing tells the player that saves are blocked; `saveLoadFailed` is read only by tests | Low | save | open | intake:document-user-model |
 | F-036 | Wipe leaves the old game's run telemetry, loot log and loot start time, so the fresh game's log continues the old one | Low | save | open | intake:document-user-model |
+| F-037 | Once the checkpoint reaches wave 16, Pull back and March again loop with no play, and each loop counts a prestige and grows the heirloom | Medium | prestige | open | intake:document-features |
+| F-038 | `toggleHeirloom` (OP-015) names a heirloom without the Heirloom Heartwood node; only the satchel hides the button | Low | satchel | open | intake:document-features |
 
 ## Open questions
 
@@ -433,6 +435,26 @@ until triaged.
 - **Recommendation:** Decide whether a wipe should clear the three telemetry keys. If it should, clear them in `wipe`; if not, reword the comment so it covers only the buffered records.
 - **Surfaced in:** [domain/user-model.md](domain/user-model.md)
 - **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "removeItem" src/save/storage.ts src/save/telemetry.ts`
+
+### F-037 Pull back and March again loop with no play
+- **Severity:** Medium (prestige). Row: Medium, an operation leaves bad but recoverable state (the prestige count and the heirloom's item level grow in the player's own save with no run played; undone only by importing an earlier export); no adjustment, since a single local player inflates only their own progression
+- **Status:** open
+- **Location:** `src/sim/prestige.ts::canPullBack`, `src/sim/prestige.ts::replant`, `src/sim/heartwood.ts::startRun`, `src/ui/panel.ts::Panel`
+- **What:** The owner stated the rule on 2026-12-03 at the intake checkpoint: a run must be played before a pull back or Replant pays, and the free loop is not intended. The code allows the loop. `startRun` starts each run at the checkpoint wave, so once `meta.checkpoint` is 16 or more every run starts at wave 12 or later (`PRESTIGE.voluntaryWave`). `canPullBack` and the panel's pull-back button need only `wave >= 12` and a standing wall, so the button works from the first second of the run, and camp-go (March again) then calls `replant`. Nothing counts play between the two. Each loop runs `meta.prestiges++` (which lifts the item-level cap by 10 in `src/sim/lootRoll.ts::itemLevel` and moves the rarity weights at 3 and 8 prestiges in `src/sim/lootRoll.ts::rarityWeights`), feeds the replant achievements through `src/sim/achievements.ts::sweepAchievements`, and with the Heirloom node adds `HW_FX.heirloomIlvl` item levels to the heirloom through `src/sim/loot.ts::growHeirloom`. Heartwood is not affected: a pull back and a Replant pay none.
+- **Impact:** A player can raise item levels, loot rarity and the heirloom without playing, which skips the loot pacing the prestige count drives. The damage stays in that player's own save.
+- **Recommendation:** Require play before a pull back or Replant pays, for example a minimum of waves cleared or time in the run, checked in `canPullBack` and `canReplant` and mirrored by the panel button. The rule's exact measure is a design decision for the owner.
+- **Surfaced in:** [domain/features.md](domain/features.md)
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "voluntaryWave" src/sim/prestige.ts src/ui/panel.ts src/data/balance.ts`
+
+### F-038 A heirloom can be named without the Heirloom node
+- **Severity:** Low (satchel). Row: Low, inconsistency; no adjustment
+- **Status:** open
+- **Location:** `src/sim/loot.ts::toggleHeirloom`, `src/game.ts::GameController.heirloomItem`
+- **What:** `toggleHeirloom` (OP-015) sets `meta.loot.heirloom` for any worn item without checking the `hw_heirloom` Heartwood node. Only `src/ui/satchel.ts::SatchelPane` hides the heirloom button until the node is bought. The name has no effect without the node, since `src/sim/prestige.ts::replant` and the heirloom tally in `src/sim/achievements.ts::trackAchievements` both check the node first.
+- **Impact:** None in play today. The sim and the UI disagree on who may call OP-015, so a later reader of `meta.loot.heirloom` that skips the node check would act on a heirloom the player never unlocked.
+- **Recommendation:** Check `hw_heirloom` in `toggleHeirloom`, or document that the name is inert until the node is bought.
+- **Surfaced in:** [domain/features.md](domain/features.md)
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "hw_heirloom" src/sim/loot.ts src/sim/prestige.ts src/sim/achievements.ts src/ui/satchel.ts`
 
 ## Test coverage
 

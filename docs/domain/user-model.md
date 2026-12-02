@@ -10,7 +10,7 @@ sources:
   - src/sim/boss.ts
   - src/sim/step.ts
   - src/ui/panel.ts
-related: [architecture/data-model.md, architecture/api-reference.md]
+related: [architecture/data-model.md, architecture/api-reference.md, domain/features.md]
 ---
 # Player Model
 
@@ -136,7 +136,7 @@ Every transition has a named actor: the player through the UI, or the sim or the
 
 ## Progression unlocks
 
-These fields gate what the player can buy or pick, but they are unlock levels, not lifecycle states. Their types and writers are in [data-model.md](../architecture/data-model.md#entities) (flagged `privilege`); their state machines belong to `docs/domain/features.md` (not written yet).
+These fields gate what the player can buy or pick, but they are unlock levels, not lifecycle states. Their types and writers are in [data-model.md](../architecture/data-model.md#entities) (flagged `privilege`); their state machines are in [features.md](features.md#state-machines).
 
 | Field | Gates | Checked by | Operations |
 |---|---|---|---|
@@ -175,3 +175,4 @@ There is no readiness gate: no profile to complete, nothing to verify. The only 
 ## Accuracy audit
 
 - 2026-12-03, at 833475e. Writers searched per state field with grep over `src/`, `desktop/` and `tools/` (tests and fixtures excluded): `run.fallen` (`fallen\s*=`: `barricadeHit`, `pullBack`, `freshRun`, plus the save loaded by `loadState`; no migration writes it; nine `tools/` scripts through the dev handle), `run.boss` (`summonBoss`, `restartBoss`, `bossStep`, `freshRun`, migration 3 to 4, `loadState`), the load-failed flag (`readSave`, `markLoadFailed`, `clearLoadFailed`, `clearSave`, module init), the save key (`writeSave`, `clearSave`). Each maps to a transition row. Each blocking state's allowed operations were checked against the guards in `src/sim/tree.ts`, `src/sim/heartwood.ts`, `src/sim/camp.ts`, `src/sim/prestige.ts`, `src/sim/boss.ts`, `src/sim/loot.ts`, `src/sim/achievements.ts`, `src/sim/combat.ts::castFireball` and `src/game.ts::GameController.tick`. The ways out were checked against `src/ui/panel.ts::Panel` (camp-go, pull-back, Import, Wipe). The absence of identity was checked with `grep -rniE "playerId|userId|randomUUID|uuid|login|account|steamid|steamName" src desktop`. The deletion cascade was traced through `GameController.wipe` and `clearSave` against the nine keys in data-model.md. INV-2: both blocking states have self-service exits with cited intent; no credentials exist. INV-6: every transition names its actor. Human-voice pass by hand. Findings raised: F-035, F-036.
+- 2026-12-03, at 73bded3 (intake:document-features). The Progression unlocks note said `docs/domain/features.md` was not written yet; it now links to the state machines there, and `related:` lists features.md. No other claim changed.

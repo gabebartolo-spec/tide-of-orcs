@@ -10,7 +10,7 @@ sources:
   - src/frameGuard.ts
   - src/render/quality.ts
   - src/ui/fullscreen.ts
-related: [architecture/file-tree.md, intake-existing-docs.md, architecture/external-integrations.md, architecture/api-reference.md, domain/user-model.md]
+related: [architecture/file-tree.md, intake-existing-docs.md, architecture/external-integrations.md, architecture/api-reference.md, domain/user-model.md, domain/features.md]
 ---
 # Data Model
 
