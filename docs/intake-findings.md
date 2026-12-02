@@ -57,6 +57,7 @@ until triaged.
 | # | Command | Question | Draft decision |
 |---|---------|----------|----------------|
 | 1 | intake:document-api | The project has no router, so the operation inventory in `docs/architecture/api-reference.md` (34 rows) is hand-built from `desktop/main.cjs` and `src/game.ts::GameController`, with no listing command to check it against. Is any other entry point meant to count as an operation (for example the dev-only `window.__tide` handle, or the `main.ts` DOM handlers that call the intents)? | Owner confirmed on 2026-12-03: the Electron handlers plus every public GameController method and one row for the direct `settings` writes; `window.__tide` stays a Gotcha, not a row |
+| 2 | intake:document-authorization | The satchel, Deeds title and cosmetic intents (OP-013 to OP-020) have no run-state check, so `GameController` accepts them on a standing or boss-wave run. The UI offers them only on the Grove page, which opens only while the run has fallen (`src/ui/panel.ts::Panel`, `setMode('camp')`; its comment says "the tree and satchel are spent between runs"). In production nothing else calls the controller, so no player can use them mid-run today. The 2026-12-03 ruling covers the fallen state only. Is mid-run use meant to be allowed (INV-5)? | Owner answered on 2026-12-03: allowed by design; the intents stay unguarded because the UI is their only production caller. No finding |
 
 ## Findings
 

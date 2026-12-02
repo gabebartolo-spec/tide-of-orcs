@@ -12,11 +12,11 @@ sources:
   - src/main.ts
   - index.html
   - .github/workflows/*.yml
-related: [architecture/data-model.md, architecture/external-integrations.md, architecture/api-reference.md, domain/user-model.md]
+related: [architecture/data-model.md, architecture/external-integrations.md, architecture/api-reference.md, domain/user-model.md, security/authorization.md]
 ---
 # Security Mechanisms
 
-The game has no server. The web build is static files served by itch.io (or any static host) and keeps all state in the browser's `localStorage`; the desktop build is an Electron shell that serves the same files from `dist/` over `app://tide`. Every byte of state lives on the player's machine and the player can change it, so nothing in the game is authoritative against the player. The real boundaries are the Electron main process (against content in the game window), the save import path (against a save string someone else wrote) and CI (which holds the itch key). This doc covers those mechanisms. The per-operation access matrix belongs to the authorization doc (`docs/security/authorization.md`, not written yet).
+The game has no server. The web build is static files served by itch.io (or any static host) and keeps all state in the browser's `localStorage`; the desktop build is an Electron shell that serves the same files from `dist/` over `app://tide`. Every byte of state lives on the player's machine and the player can change it, so nothing in the game is authoritative against the player. The real boundaries are the Electron main process (against content in the game window), the save import path (against a save string someone else wrote) and CI (which holds the itch key). This doc covers those mechanisms. The per-operation access matrix belongs to the [authorization doc](./authorization.md).
 
 **Sources of truth (read these if this doc and the code disagree):**
 - `desktop/main.cjs`: the Electron window settings, the `app://` handler, navigation and window-open handling.
@@ -121,3 +121,4 @@ Nothing in the game is reachable only by privileged code: all state is the playe
 ## Accuracy audit
 
 - 2026-12-03, at `ff86ed3`. Read `desktop/main.cjs`, `electron-builder.yml`, `vite.config.ts`, `index.html`, the three workflows, `src/save/storage.ts`, `src/save/migrate.ts` (`migrate`), `src/save/schema.ts` (`sanitizeSettings`), `src/game.ts` (`loadState`, the constructor, `importSave`), `src/ui/panel.ts` (`Panel.importSave`, `Panel.lootBanner`), `src/ui/satchel.ts` (`itemName`, `affixText`, `SatchelPane.render`, `SatchelPane.renderDetail`), `src/ui/glyphs.ts::glyph` and `src/ui/compare.ts` (`cmpSide`, `side`). Grepped `src/` and `index.html` (tests excluded) for `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval(`, `new Function`, `document.write`, `fetch(`, `XMLHttpRequest`, `WebSocket`, `import.meta.env`, `process.env` and `Content-Security`, and the tracked tree for secret names and key-shaped strings; only `BUTLER_API_KEY` appears. Confirmed the absence of tokens against `docs/domain/user-model.md` and of a permission handler and CSP by reading `desktop/main.cjs` whole. Checked every code citation with `guard docs-check`. Raised F-041; added a cross-reference to F-030 without re-rating it.
+- 2026-12-03, at `17f961b` (intake:document-authorization). The intro said the authorization doc was not written yet; it now links to it, and `related:` lists it. No other claim changed.
