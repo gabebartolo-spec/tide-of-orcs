@@ -48,6 +48,8 @@ until triaged.
 | F-036 | Wipe leaves the old game's run telemetry, loot log and loot start time, so the fresh game's log continues the old one | Low | save | open | intake:document-user-model |
 | F-037 | Once the checkpoint reaches wave 16, Pull back and March again loop with no play, and each loop counts a prestige and grows the heirloom | Medium | prestige | open | intake:document-features |
 | F-038 | `toggleHeirloom` (OP-015) names a heirloom without the Heirloom Heartwood node; only the satchel hides the button | Low | satchel | open | intake:document-features |
+| F-039 | CLAUDE.md says the elf "rallies melee vanguard with starlight"; the vanguard line is free and respawns once Muster is bought | Low | docs | open | intake:document-glossary |
+| F-040 | Rootwarden's 6-piece text (satchel and BALANCE) promises free rallies for 10 s; the code returns the fallen line once, at once | Low | sets | open | intake:document-glossary |
 
 ## Open questions
 
@@ -455,6 +457,26 @@ until triaged.
 - **Recommendation:** Check `hw_heirloom` in `toggleHeirloom`, or document that the name is inert until the node is bought.
 - **Surfaced in:** [domain/features.md](domain/features.md)
 - **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "hw_heirloom" src/sim/loot.ts src/sim/prestige.ts src/sim/achievements.ts src/ui/satchel.ts`
+
+### F-039 CLAUDE.md describes a starlight vanguard rally the game no longer has
+- **Severity:** Low (docs). Row: Low, drift; no adjustment
+- **Status:** open
+- **Location:** `CLAUDE.md` (the opening paragraph), `src/sim/vanguard.ts::placeVanguard`, `src/data/balance.ts::vanCost`
+- **What:** The project CLAUDE.md says the elf "rallies melee vanguard with starlight". In the code, buying the Muster node (starlight, once) gives a standing line of `VANGUARD.baseCap` spearmen that `placeVanguard` puts on the field "at no cost", and a fallen line vanguard returns on a timer (`src/sim/vanguard.ts`, TB-167). No intent spends starlight per vanguard: `vanCost` is used only by the `sim/spearman.ts` balance study, as its comment says. `docs/GDD.md` agrees with the code ("there is no rally bar"). "Rally" survives only as the `vanguardRallied` event (a line slot refilled) and Rootwarden's free rally.
+- **Impact:** A new session reading CLAUDE.md first expects a starlight-per-unit rally mechanic and may look for, or rebuild, one.
+- **Recommendation:** Reword the CLAUDE.md summary to the Muster line (bought once in the Grove tree, then free and self-renewing).
+- **Surfaced in:** [domain/glossary.md](domain/glossary.md)
+- **Tests:** none: a doc statement, nothing to run; evidence: `grep -rn "vanCost" src`
+
+### F-040 Rootwarden's free rally text promises a 10 s window the code does not have
+- **Severity:** Low (sets). Row: Low, inconsistency (wrong text, nothing stored wrong); no adjustment
+- **Status:** open
+- **Location:** `src/data/strings.ts::STR` (`setFx.rootwarden`), `src/sim/barricade.ts::barricadeHit`
+- **What:** The Rootwarden 6-piece line the satchel shows (`STR.setFx.rootwarden`, through `src/ui/satchel.ts::setBlock`) says "Once per run, when the wall drops below 25%, rallies are free for 10 s", and `docs/BALANCE.md` says the same. `barricadeHit` instead sets `run.freeRallyUsed`, zeroes every pending line respawn timer (`s.vanRespawn.fill(0)`) so the fallen line returns at once, and pushes `freeRally` with `secs: 0`. Nothing stays free for 10 s, and no `SET_FX` field holds a 10 s duration.
+- **Impact:** Players and readers of BALANCE expect a timed window; vanguard that fall right after the trigger wait their normal respawn.
+- **Recommendation:** Decide which is intended, then align the satchel text and BALANCE with the code, or add the window to the code with its duration in `SET_FX`.
+- **Surfaced in:** [domain/glossary.md](domain/glossary.md)
+- **Tests:** none yet: to be pinned by a testing item; evidence: `grep -n "freeRally" src/sim/barricade.ts src/data/strings.ts src/data/lootTables.ts`
 
 ## Test coverage
 
