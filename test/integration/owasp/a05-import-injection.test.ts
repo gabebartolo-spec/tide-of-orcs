@@ -33,10 +33,10 @@ describe('A05:2025 import keeps markup-carrying save fields verbatim (OP-032)', 
     expect(stored().meta.loot.items[0]).toMatchObject({ base: MARKUP.itemBase, rarity: MARKUP.itemRarity });
   });
   // F-041: a Heartwood rank and a material count that are strings, not numbers, are accepted and saved (current)
-  it('F-041 import accepts and saves non-numeric Heartwood ranks and material counts (current)', () => {
+  it('F-041 import saves non-numeric material counts (current); a non-numeric Heartwood rank loads as 0 (F-027)', () => {
     const g = freshController(SEEDS.first);
     g.importSave(encodeSave(hwRankSave()));
-    expect(stored().meta.hwLevels.hw_glimmer).toBe(MARKUP.hwRank);
+    expect(stored().meta.hwLevels.hw_glimmer).toBe(0);
     g.importSave(encodeSave(campMatsSave()));
     expect(g.state.meta.camp.mats.hide as unknown).toBe(MARKUP.campMats);
     expect(stored().meta.camp.mats.hide).toBe(MARKUP.campMats);

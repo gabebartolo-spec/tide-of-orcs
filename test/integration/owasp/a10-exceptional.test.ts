@@ -1,13 +1,13 @@
 /** OWASP Top 10:2025 A10 Mishandling of Exceptional Conditions, the save import and load paths (intake:testing-owasp).
  *  Malformed imports must be refused with the game left as it was; a refused storage write must not be reported as a
- *  success (F-048); a rank far past its table is loaded as stored and drives a loop of that length (F-027, owned by
- *  testing-authorization; evidence only here). */
+ *  success (F-048); a rank far past its table is cut to the node's max on load (F-027, owned by testing-authorization),
+ *  and the Standing Orders loop runs once per rank it is given. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SAVE_KEY } from '../../../src/save/storage';
 import { placeStandingOrders } from '../../../src/sim/heartwood';
 import { createState } from '../../../src/sim/state';
 import { VANGUARD } from '../../../src/data/balance';
-import type { HwId } from '../../../src/data/heartwood';
+import { HW_NODE, type HwId } from '../../../src/data/heartwood';
 import type { BuildingId } from '../../../src/data/camp';
 import { fixClock } from '../../helpers/clock';
 import { SEEDS, freshController } from '../../helpers/controller';
@@ -53,11 +53,11 @@ describe('A10:2025 import when storage refuses the write', () => {
   });
 });
 
-describe('A10:2025 a rank far past its table at load (F-027 evidence)', () => {
-  it('import keeps a Standing Orders rank past its table as stored', () => {
+describe('A10:2025 a rank far past its table at load (F-027)', () => {
+  it('import cuts a Standing Orders rank past its table to the node max', () => {
     const g = freshController(SEEDS.first);
     g.importSave(encodeSave(hugeRankSave(50)));
-    expect(g.state.meta.hwLevels.hw_orders).toBe(50);
+    expect(g.state.meta.hwLevels.hw_orders).toBe(HW_NODE.hw_orders.costs.length);
   });
   it('placeStandingOrders loops once per stored rank while the vanguard pool stays at its cap', () => {
     const s = createState(SEEDS.first);

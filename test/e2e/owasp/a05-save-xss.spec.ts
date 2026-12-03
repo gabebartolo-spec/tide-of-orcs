@@ -34,13 +34,8 @@ const hwRankSave = (): ReturnType<typeof baseSave> => {
 const settle = (page: Page): Promise<void> => page.waitForTimeout(500);
 
 test.describe('A05:2025 save fields rendered as markup', () => {
-  // F-041: an imported Heartwood rank carrying markup runs when the Heartwood tree renders (current)
-  test('F-041 an imported Heartwood rank with markup runs in the page (current)', async ({ page }) => {
-    await importViaSettings(page, encodeSave(hwRankSave()));
-    await expect.poll(() => marker(page, MARKERS.hwRank)).toBe('1');
-  });
-  // F-041: no save field runs as markup on import (intended)
-  test.fixme('F-041 an imported Heartwood rank with markup never runs in the page (intended)', async ({ page }) => {
+  // F-041: an imported Heartwood rank carrying markup loads as 0, so it never runs (closed by the F-027 load clamp)
+  test('F-041 an imported Heartwood rank with markup never runs in the page', async ({ page }) => {
     await importViaSettings(page, encodeSave(hwRankSave()));
     await settle(page);
     expect(await marker(page, MARKERS.hwRank)).toBeNull();

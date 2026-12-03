@@ -260,20 +260,14 @@ describe('access matrix: rows citing a finding', () => {
     expect(g.state.meta.prestiges).toBe(1);
   });
 
-  // F-027: OP-032 loads a rank above the node's max as stored, in every run column
+  // F-027: OP-032 clamps an imported rank above the node's max to that max, in every run column (director, 3 Dec)
   const overMax = (): string => importString(baseSave({ run: { levels: { root: 1, sharp: 99 } } }));
   for (const col of ['player', ...RUN_COLS] as const) {
-    it(`OP-032-${col}-F-027-current: an imported rank above the node's max loads and is saved as stored`, () => {
+    it(`OP-032-${col}-F-027: an imported rank above the node's max loads at the max (20)`, () => {
       const g = cell(storage, col === 'player' ? 'standing' : col, 'saved');
       g.importSave(overMax());
-      expect(g.state.run.levels.sharp).toBe(99);
-      expect(stored()!.run.levels.sharp).toBe(99);
-    });
-    // F-027 intended: import refuses the save or clamps the rank to the node's max (20)
-    it.fails(`OP-032-${col}-F-027-intended`, () => {
-      const g = cell(storage, col === 'player' ? 'standing' : col, 'saved');
-      let threw = false; try { g.importSave(overMax()); } catch { threw = true; }
-      expect(threw || (g.state.run.levels.sharp ?? 0) <= 20).toBe(true);
+      expect(g.state.run.levels.sharp).toBe(20);
+      expect(stored()!.run.levels.sharp).toBe(20);
     });
   }
 });
@@ -369,18 +363,13 @@ describe('field-level rows: protected fields written through OP-032 import (F-02
       inTable: (v) => v.meta.ach.worn.trail === undefined },
     { field: 'meta.ach.title not earned', save: () => B({ meta: { ach: { ...B().meta.ach, title: 'first_fall' } } }), read: (v) => v.meta.ach.title, current: 'first_fall', inTable: (v) => v.meta.ach.title !== 'first_fall' },
   ];
+  // F-027 (director, 3 Dec): import loads the save with each field corrected into its data table, live and stored
   for (const c of cases) {
-    it(`OP-032-player ${c.field}-F-027-current: loads and is saved as written`, () => {
+    it(`OP-032-player ${c.field}-F-027: loads within its data table`, () => {
       const g = bootFrom(storage, baseSave());
       g.importSave(importString(c.save()));
-      expect(c.read(live(g))).toEqual(c.current);
-      expect(c.read(stored() as View)).toEqual(c.current);
-    });
-    // F-027 intended: import refuses the save, or loads the field within its data table
-    it.fails(`OP-032-player ${c.field}-F-027-intended`, () => {
-      const g = bootFrom(storage, baseSave());
-      let threw = false; try { g.importSave(importString(c.save())); } catch { threw = true; }
-      expect(threw || c.inTable(live(g))).toBe(true);
+      expect(c.inTable(live(g))).toBe(true);
+      expect(c.inTable(stored() as View)).toBe(true);
     });
   }
 });
@@ -482,7 +471,7 @@ describe('transition rows (docs/domain/user-model.md, Transitions)', () => {
     expect(saveLoadFailed()).toBe(true); expect(storage.data.get(SAVE_BACKUP_KEY)).toBe(UNREADABLE_SAVE); expect(g.state.run.wave).toBe(1);
   });
   it('boot of a save that migrates but fails to load -> load-failed, and later saves are refused', () => {
-    const bad = { ...baseSave(), meta: { ...baseSave().meta, hwLevels: null } };   // a top-level field the load does not fill (F-027 territory)
+    const bad = { ...baseSave(), meta: { ...baseSave().meta, hwLevels: null } };   // not an object: the load cannot read it
     storage.setItem(SAVE_KEY, JSON.stringify(bad)); const raw = storage.data.get(SAVE_KEY); const g = freshController(SEED.main);
     expect(saveLoadFailed()).toBe(true); expect(storage.data.get(SAVE_BACKUP_KEY)).toBe(raw);
     expect(g.save()).toBe(false); expect(storage.data.get(SAVE_KEY)).toBe(raw);

@@ -36,7 +36,7 @@ until triaged.
 | F-024 | `src/data/pathArt.ts` is imported only by its test, so `public/sigils/` is never loaded; its header and ARCHITECTURE §UI say the sigil images are drawn | Low | code | ticketed: TB-285 | intake:document-file-tree |
 | F-025 | `src/ui/wood/sprout.svg` is referenced nowhere | Low | code | ticketed: TB-285 | intake:document-file-tree |
 | F-026 | A save with a partial nested object loads, then throws outside the load guard, so the game no longer boots | Medium | save | fixed (TB-286) | intake:document-data-model |
-| F-027 | Load checks no saved value against its data table (ranks, path, tier, building level, uids, equipped slots, achievement ids) | Low | save | ticketed: TB-286 | intake:document-data-model |
+| F-027 | Load checks no saved value against its data table (ranks, path, tier, building level, uids, equipped slots, achievement ids) | Low | save | fixed (TB-286) | intake:document-data-model |
 | F-028 | Three save-type comments misstate their fields (`RunState.thunder`, the Stats set-bonus group, the `data/loot.ts` header) | Low | code comments | ticketed: TB-284 | intake:document-data-model |
 | F-029 | Committed Meshy task records hold signed asset links, most valid until 2126 | Low | secrets | ticketed: TB-288 | intake:document-integrations |
 | F-030 | The desktop shell hands any `window.open` URL to the OS with no allowlist | Low | desktop | ticketed: TB-288 | intake:document-integrations |
@@ -347,7 +347,7 @@ until triaged.
 
 ### F-027 Load checks no saved value against its data table
 - **Severity:** Low (save). Row: Low, a hardening gap with no exploit path shown; no adjustment
-- **Status:** ticketed: TB-286
+- **Status:** fixed (TB-286)
 - **Location:** `src/game.ts::loadState`, `src/sim/stats.ts::deriveStats`, `src/sim/stats.ts::applyCamp`, `src/sim/loot.ts::equippedItems`, `src/sim/lootRoll.ts::rollDrop`
 - **What:** `migrate` checks only the version and `loadState` only fills missing top-level keys, so a saved value outside its table loads as stored:
   - `run.levels` and `meta.hwLevels` ranks above a node's max are used as stored (`deriveStats` reads `lv[id]` raw; `placeStandingOrders` places one vanguard per `hw_orders` rank).
@@ -361,7 +361,7 @@ until triaged.
 - **Impact:** Only the player's own game, through a hand-edited save or an import string; wrong stats or duplicate items, no crash shown except the NaN stats.
 - **Recommendation:** Validate and clamp on load against the data tables (`NODES` max, `HW_NODES` costs, `PATHS`, `meta.tier`, building max, uid set, `SLOTS`, `ACH`, `COSMETIC_SLOT`).
 - **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
-- **Tests:** test/integration/authorization/matrix.test.ts (12 field-level import cases, each current plus intended, and the OP-032 rank-above-max rows); test/integration/owasp/a10-exceptional.test.ts (hw_orders rank 100000, evidence only)
+- **Tests:** test/integration/authorization/matrix.test.ts (12 field-level import cases and the OP-032 rank-above-max rows); test/integration/owasp/a10-exceptional.test.ts (an imported hw_orders rank of 50 loads at the node max). Fixed by TB-286 (director, 3 Dec): `sim/loadClamp.ts::clampLoaded` runs in `loadState` after the nested fill and corrects each value into its table: ranks and building levels cut into [0, max] with unknown ids dropped, `meta.tier` in [1, `TIERS.max`], `run.tier` in [1, `meta.tier`], an unknown path becomes none, Glimmer at least 0, `nextUid` past every item uid, an item worn only in its own slot, unknown achievement ids dropped, a worn cosmetic or title kept only when earned. Items already sharing a uid are left as they are; material counts are not checked.
 
 ### F-028 Save-type comments that misstate their fields
 - **Severity:** Low (code comments). Row: Low, drift; no adjustment
@@ -502,7 +502,7 @@ until triaged.
 - **Impact:** A player who pastes a save string from someone else (a shared save, a "maxed save" post) runs that person's script in their game. That script can read or replace the player's save and other game storage, and in the desktop build can hand any URL to the OS. What else shares the web build's storage origin on itch.io is unknown from the repo.
 - **Recommendation:** Validate imported items against the data tables (`uid` shape, `RARITIES`, `BASES`, `MYTHICS`, `AFFIXES`, `SLOTS`) and drop or reject what fails, and escape every interpolated value in the UI's template strings (or build those nodes with `textContent`). Adding a Content-Security-Policy without `'unsafe-inline'` scripts to `index.html` would also stop injected inline handlers.
 - **Surfaced in:** [security/security.md](security/security.md)
-- **Tests:** `test/unit/owasp/a05-injection.test.ts`, `test/integration/owasp/a05-import-injection.test.ts` (current); `test/e2e/owasp/a05-save-xss.spec.ts` (current and intended)
+- **Tests:** `test/unit/owasp/a05-injection.test.ts`, `test/integration/owasp/a05-import-injection.test.ts` (current); `test/e2e/owasp/a05-save-xss.spec.ts` (current and intended). The Heartwood-rank route is closed by the F-027 load clamp (a non-number rank loads as 0; its e2e test now passes); item strings and material counts remain open.
 
 ### F-042 Two UI strings never reach the screen
 - **Severity:** Low (ui strings). Row: Low, dead code; no adjustment
@@ -620,14 +620,14 @@ until triaged.
 |----|-----------------------|------------------------|
 | F-007 | test/unit/parity/skillTree.parity.test.ts › F-007 current: the doc adds the wall-look sentence the node desc lacks | test/unit/parity/skillTree.parity.test.ts › F-007 intended: the timber row mirrors the node desc exactly (expected fail) |
 | F-026 | none (fixed, TB-286) | test/integration/saveLifecycle.test.ts › F-026: the controller boots from that save (fresh or repaired) and its game ticks; F-026: after importing that save fails, the game still boots; test/e2e/flows/boot-and-load.spec.ts › F-026 a stored save missing meta.ach.earned still boots to a working field |
-| F-027 | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-current; OP-032-player <field>-F-027-current (12 fields) | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-intended; OP-032-player <field>-F-027-intended (expected fail) |
+| F-027 | none (fixed, TB-286) | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027: an imported rank above the node's max loads at the max (20); OP-032-player <field>-F-027: loads within its data table (12 fields); test/integration/owasp/a10-exceptional.test.ts › import cuts a Standing Orders rank past its table to the node max |
 | F-030 | `test/unit/owasp/a01-desktop-shell.test.ts::F-030 passes a URL of any scheme to shell.openExternal (current)` | `test/unit/owasp/a01-desktop-shell.test.ts::F-030 passes only https URLs to shell.openExternal (intended)` |
 | F-035 | test/integration/saveLifecycle.test.ts › F-035 current: after an unreadable save, the game starts fresh, ticks, and every save() returns false and writes nothing; F-035 current: wipe clears the block, so the next save is written; test/integration/flows/boot-and-load.test.ts › F-035 current; test/e2e/flows/boot-and-load.spec.ts › F-035 current | test/e2e/flows/boot-and-load.spec.ts › F-035 intended: a visible notice offers Export, Import, Wipe (test.fail) |
 | F-036 | test/integration/saveLifecycle.test.ts › F-036 current: wipe removes the save but keeps the run records, the loot log and the loot start time | test/integration/saveLifecycle.test.ts › F-036 intended: after a wipe, the loot log holds only the fresh game's records (expected fail) |
 | F-037 | src/sim/prestige.test.ts › F-037 current: three loops with no tick each count a prestige and grow the heirloom; F-037 current: a standing run at its first second can be replanted directly | src/sim/prestige.test.ts › F-037 intended: a run with no play cannot be pulled back or replanted for a prestige (expected fail) |
 | F-038 | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-current (player, standing, boss-wave, fallen); test/e2e/flows/between-runs.spec.ts › F-038 UI half (no Make heirloom without the node) | test/integration/authorization/matrix.test.ts › OP-015-<col>-F-038-intended (4, expected fail) |
 | F-040 | src/sim/barricade.test.ts › F-040 current: a line vanguard that falls right after the trigger waits its full respawn | src/sim/barricade.test.ts › F-040 intended: a line vanguard that falls within 10 s of the trigger returns at once (expected fail) |
-| F-041 | `test/unit/owasp/a05-injection.test.ts` (7 "F-041 … (current)"), `test/integration/owasp/a05-import-injection.test.ts` (4 "F-041 … (current)"), `test/e2e/owasp/a05-save-xss.spec.ts` (3 "F-041 … (current)") | `test/e2e/owasp/a05-save-xss.spec.ts` (3 `test.fixme` "F-041 … never runs … (intended)") |
+| F-041 | `test/unit/owasp/a05-injection.test.ts` (7 "F-041 … (current)"), `test/integration/owasp/a05-import-injection.test.ts` (4 "F-041 … (current)"), `test/e2e/owasp/a05-save-xss.spec.ts` (2 "F-041 … (current)") | `test/e2e/owasp/a05-save-xss.spec.ts` (2 `test.fixme` "F-041 … never runs … (intended)"; the Heartwood-rank one passes since the F-027 clamp) |
 | F-042 | test/e2e/flows/between-runs.spec.ts › F-042 current: neither string shows inside `#fallen` or `#camp-title` | test/e2e/flows/between-runs.spec.ts › F-042 intended: each key is deleted from STR or its text shows (test.fail) |
 | F-043 | test/integration/flows/ending-a-run.test.ts › F-043 current, F-043 evidence; test/e2e/flows/ending-a-run.spec.ts › F-043 current (reload; export and import) | test/e2e/flows/ending-a-run.spec.ts › F-043 intended: a pulled-back run keeps its title after reload (test.fail) |
 | F-044 | test/integration/telemetryWrites.test.ts › F-044 current: with DEV false, Replant writes a run record and a save flushes the buffered loot records; F-044 current: every save rewrites the whole loot log | test/integration/telemetryWrites.test.ts › F-044 intended: with DEV false, no telemetry key is written (expected fail; pins the "shipped builds don't log" branch of the owner decision) |
