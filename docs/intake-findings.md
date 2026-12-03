@@ -35,7 +35,7 @@ until triaged.
 | F-023 | Literal numbers in sim code, against CLAUDE.md rule 3 | Low | code | ticketed: TB-285 | intake:document-codebase |
 | F-024 | `src/data/pathArt.ts` is imported only by its test, so `public/sigils/` is never loaded; its header and ARCHITECTURE §UI say the sigil images are drawn | Low | code | ticketed: TB-285 | intake:document-file-tree |
 | F-025 | `src/ui/wood/sprout.svg` is referenced nowhere | Low | code | ticketed: TB-285 | intake:document-file-tree |
-| F-026 | A save with a partial nested object loads, then throws outside the load guard, so the game no longer boots | Medium | save | ticketed: TB-286 | intake:document-data-model |
+| F-026 | A save with a partial nested object loads, then throws outside the load guard, so the game no longer boots | Medium | save | fixed (TB-286) | intake:document-data-model |
 | F-027 | Load checks no saved value against its data table (ranks, path, tier, building level, uids, equipped slots, achievement ids) | Low | save | ticketed: TB-286 | intake:document-data-model |
 | F-028 | Three save-type comments misstate their fields (`RunState.thunder`, the Stats set-bonus group, the `data/loot.ts` header) | Low | code comments | ticketed: TB-284 | intake:document-data-model |
 | F-029 | Committed Meshy task records hold signed asset links, most valid until 2126 | Low | secrets | ticketed: TB-288 | intake:document-integrations |
@@ -54,14 +54,14 @@ until triaged.
 | F-042 | Two UI strings never reach the screen: `STR.fallenBtn` has no reader and `STR.campTitle` is always overwritten | Low | ui strings | ticketed: TB-285 | intake:document-user-flow |
 | F-043 | A pulled-back run shows the "wall fell" title after a reload or import, because the save does not keep the pull-back flag | Low | ui | ticketed: TB-286 | intake:document-user-flow |
 | F-044 | Shipped builds keep writing the run and loot logs, and every save rewrites up to 5000 loot records, though only dev builds can export them | Low | telemetry | ticketed: TB-285 | intake:document-analytics |
-| F-045 | Replant's tier clamp lets a non-numeric tier through, so `run.tier` becomes NaN and saves as null | Low | prestige | ticketed: TB-286 | intake:testing-authorization |
+| F-045 | Replant's tier clamp lets a non-numeric tier through, so `run.tier` becomes NaN and saves as null | Low | prestige | fixed (TB-286) | intake:testing-authorization |
 | F-046 | The desktop `app://` handler throws on a malformed percent-encoded path instead of answering it | Low | desktop | ticketed: TB-288 | intake:testing-owasp |
 | F-047 | Neither target sets a Content-Security-Policy, and the desktop shell sets no permission handler | Low | config | ticketed: TB-288 | intake:testing-owasp |
-| F-048 | Import reports "Save imported" and swaps the game when storage refused to write the imported save | Low | save | ticketed: TB-286 | intake:testing-owasp |
+| F-048 | Import reports "Save imported" and swaps the game when storage refused to write the imported save | Low | save | fixed (TB-286) | intake:testing-owasp |
 | F-049 | Dev dependency advisory: cross-spawn 7.0.6 (critical upstream), reached only by lint and build tools | Low | dependencies | ticketed: TB-289 | intake:testing-owasp |
 | F-050 | Dev dependency advisory: tar 7.5.22 (high upstream), reached only by electron-builder at build time | Low | dependencies | ticketed: TB-289 | intake:testing-owasp |
 | F-051 | Dev dependency advisory: minimatch 3.x/5.x/9.x/10.x (moderate upstream), reached only by lint and build tools | Low | dependencies | ticketed: TB-289 | intake:testing-owasp |
-| F-052 | `buyHw` and `upgradeBuilding` throw a TypeError on an id outside their tables instead of refusing it | Low | sim | ticketed: TB-286 | intake:testing-owasp |
+| F-052 | `buyHw` and `upgradeBuilding` throw a TypeError on an id outside their tables instead of refusing it | Low | sim | fixed (TB-286) | intake:testing-owasp |
 
 ## Open questions
 
@@ -337,13 +337,13 @@ until triaged.
 
 ### F-026 A partial save stops the game from booting
 - **Severity:** Medium (save). Row: Medium, an operation leaves bad but recoverable state; no adjustment
-- **Status:** ticketed: TB-286
+- **Status:** fixed (TB-286)
 - **Location:** `src/game.ts::loadState`, `src/game.ts::GameController.importSave`, `src/sim/achievements.ts::sweepAchievements`, `src/main.ts`
 - **What:** `loadState` fills missing keys with a shallow spread over `freshRun()` and `freshMeta()`, so a missing top-level key gets its default but a nested object that is present and incomplete stays incomplete. A v18 save whose `meta.ach` lacks `earned` or `n`, or whose `meta.camp` lacks `levels`, builds a state without error, because `createState` and `deriveStats` never read those fields. The `GameController` constructor then calls `sweepAchievements` outside the `try` that guards `loadState`. The sweep reads `meta.ach.earned`, `meta.ach.n` and `meta.camp.levels` and throws a TypeError. The constructor throws, `markLoadFailed` never runs, and `main.ts` builds the controller at module top level with no guard, so the page stops at boot. The save stays under `SAVE_KEY`, so every reload does the same. Through Settings › Import, `importSave` builds the state, writes it with `this.save()`, then calls the sweep, which throws (the panel shows `STR.importBad`), and the next boot fails as above. The `src/save/migrate.ts::migrate` comment and ARCHITECTURE §Save say a migrated save with the wrong shape fails in `GameController` loading and is backed up with writes blocked (`markLoadFailed`); for these shapes it isn't. Confirmed by test/integration/saveLifecycle.test.ts: the constructor throws TypeError with the load-failed flag still false, and an import writes the partial save before throwing.
 - **Impact:** Only the player's own game. A save edited by hand, or an import string built from one, leaves a game that won't start until the player clears site storage in the browser's developer tools; the Settings wipe and import controls never mount. The save itself is kept, not lost.
 - **Recommendation:** Run the sweep inside the guarded load (or guard construction in `main.ts`), and deep-fill nested objects (`meta.loot`, `meta.ach`, `meta.camp`, `run.ach`) from their fresh factories on load; in `importSave`, build and sweep before writing.
 - **Surfaced in:** [architecture/data-model.md](architecture/data-model.md)
-- **Tests:** test/integration/saveLifecycle.test.ts (2 characterization + 2 intended, expected fail); test/e2e/flows/boot-and-load.spec.ts (current, and intended `test.fail`)
+- **Tests:** test/integration/saveLifecycle.test.ts (2 tests: boots from the partial save; still boots after the import); test/e2e/flows/boot-and-load.spec.ts (1 test). Fixed by TB-286: `loadState` fills `run.ach`, `meta.loot`, `meta.camp` and `meta.ach` from their fresh factories, the sweep runs inside the load guard, and `importSave` loads and sweeps before it writes.
 
 ### F-027 Load checks no saved value against its data table
 - **Severity:** Low (save). Row: Low, a hardening gap with no exploit path shown; no adjustment
@@ -536,13 +536,13 @@ until triaged.
 
 ### F-045 Replant lets a non-numeric tier through its clamp
 - **Severity:** Low (prestige). Row: Low, wrong behavior reached only through the dev handle or an F-027 import; no adjustment
-- **Status:** ticketed: TB-286
+- **Status:** fixed (TB-286)
 - **Location:** `src/sim/prestige.ts::replant`
 - **What:** `replant` clamps the chosen tier with `Math.min`/`Math.max`, which pass NaN through, so a non-numeric tier makes `run.tier` NaN; the save stores it as null. Reachable only through the dev `window.__tide` handle or an imported save (F-027). Reproduction: restricted file.
 - **Impact:** The player's own run gets a NaN tier; no harm to other data shown.
 - **Recommendation:** Reject non-finite tiers in `replant`, or default to `meta.tier`.
 - **Surfaced in:** [security/authorization.md](security/authorization.md) (OP-027)
-- **Tests:** test/integration/authorization/matrix.test.ts (OP-027 tier NaN current, and the intended `it.fails` twin)
+- **Tests:** test/integration/authorization/matrix.test.ts (OP-027-fallen tier not a number-F-045). Fixed by TB-286: a tier that is not a number takes `meta.tier`, the highest unlocked; numbers, ±Infinity included, clamp as before.
 
 ### F-046 The app:// handler throws on a malformed path
 - **Severity:** Low (desktop). Row: Low, wrong behavior with no exploit path shown; no adjustment
@@ -566,13 +566,13 @@ until triaged.
 
 ### F-048 Import reports success when storage refused the write
 - **Severity:** Low (save). Row: Low, wrong behavior; the old save comes back on reload; no adjustment
-- **Status:** ticketed: TB-286
+- **Status:** fixed (TB-286)
 - **Location:** `src/game.ts::GameController.importSave`, `src/ui/panel.ts::Panel.importSave`
 - **What:** `GameController.importSave` loads the imported save into the game and calls `save()`, but ignores its result. When the browser refuses the write (storage full or blocked), the import returns normally, `Panel.importSave` toasts "Save imported" and the game shows the imported save, while storage still holds the old one. Reproduction: restricted file.
 - **Impact:** The player believes the import is stored. On the next reload the previous save comes back, and progress made since the import is lost if later saves fail too.
 - **Recommendation:** Have `importSave` check `save()` and report a failed write, either by throwing so the panel toasts an error or by returning a result the panel shows.
 - **Surfaced in:** intake:testing-owasp
-- **Tests:** `test/integration/owasp/a10-exceptional.test.ts` (F-048 current and intended); test/e2e/flows/settings-and-save.spec.ts (UI half: the toast says "Save imported" and a reload brings the old save back; current, and intended `test.fail`)
+- **Tests:** `test/integration/owasp/a10-exceptional.test.ts` (F-048); test/e2e/flows/settings-and-save.spec.ts (F-048, UI half). Fixed by TB-286: when the write fails, `importSave` puts the previous game, settings and loot log back and throws, so the panel shows the import-failed toast.
 
 ### F-049 Dev dependency advisory: cross-spawn
 - **Severity:** Low (dependencies). Row: critical upstream, Low here: a dev and build tool only, with arguments from repo config, so no path from the app is shown
@@ -606,20 +606,20 @@ until triaged.
 
 ### F-052 buyHw and upgradeBuilding throw on an unknown id
 - **Severity:** Low (sim). Row: Low, wrong behavior reachable only by the player's own tampering; no adjustment
-- **Status:** ticketed: TB-286
+- **Status:** fixed (TB-286)
 - **Location:** `src/sim/heartwood.ts::hwCost`, `src/sim/camp.ts::campCost`
 - **What:** `hwCost` and `campCost` index `HW_NODE[id]` and `BUILDING[id]` and read `.costs` without checking the entry exists. So `buyHw` and `upgradeBuilding` throw a `TypeError` for any id outside their tables, prototype keys included, where every other intent returns false. They throw before changing anything. The UI passes only ids from the tables. Reproduction: restricted file.
 - **Impact:** None for a normal player. A tampered button or a dev-build console call gets an uncaught error, not a refusal.
 - **Recommendation:** Look ids up with an own-property check and return false when missing, as `buy` effectively does.
 - **Surfaced in:** intake:testing-owasp
-- **Tests:** `test/integration/owasp/a10-exceptional.test.ts` (F-052 current and intended)
+- **Tests:** `test/integration/owasp/a10-exceptional.test.ts` (F-052); test/integration/authorization/matrix.test.ts (OP-011 unknown Heartwood id, now `false`). Fixed by TB-286: `canBuyHw` and `canUpgrade` check the id with `Object.hasOwn` first.
 
 ## Test coverage
 
 | ID | Characterization test | Intended-behavior test |
 |----|-----------------------|------------------------|
 | F-007 | test/unit/parity/skillTree.parity.test.ts › F-007 current: the doc adds the wall-look sentence the node desc lacks | test/unit/parity/skillTree.parity.test.ts › F-007 intended: the timber row mirrors the node desc exactly (expected fail) |
-| F-026 | test/integration/saveLifecycle.test.ts › F-026 current: a stored save whose meta.ach lacks earned makes the constructor throw, with no load-failed block; F-026 current: importing that save writes it, then throws, so the next boot throws too; test/e2e/flows/boot-and-load.spec.ts › F-026 current | test/integration/saveLifecycle.test.ts › F-026 intended: the controller boots from that save (fresh or repaired) and its game ticks; F-026 intended: after importing that save fails, the game still boots (both expected fail); test/e2e/flows/boot-and-load.spec.ts › F-026 intended (test.fail) |
+| F-026 | none (fixed, TB-286) | test/integration/saveLifecycle.test.ts › F-026: the controller boots from that save (fresh or repaired) and its game ticks; F-026: after importing that save fails, the game still boots; test/e2e/flows/boot-and-load.spec.ts › F-026 a stored save missing meta.ach.earned still boots to a working field |
 | F-027 | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-current; OP-032-player <field>-F-027-current (12 fields) | test/integration/authorization/matrix.test.ts › OP-032-<col>-F-027-intended; OP-032-player <field>-F-027-intended (expected fail) |
 | F-030 | `test/unit/owasp/a01-desktop-shell.test.ts::F-030 passes a URL of any scheme to shell.openExternal (current)` | `test/unit/owasp/a01-desktop-shell.test.ts::F-030 passes only https URLs to shell.openExternal (intended)` |
 | F-035 | test/integration/saveLifecycle.test.ts › F-035 current: after an unreadable save, the game starts fresh, ticks, and every save() returns false and writes nothing; F-035 current: wipe clears the block, so the next save is written; test/integration/flows/boot-and-load.test.ts › F-035 current; test/e2e/flows/boot-and-load.spec.ts › F-035 current | test/e2e/flows/boot-and-load.spec.ts › F-035 intended: a visible notice offers Export, Import, Wipe (test.fail) |
@@ -631,11 +631,11 @@ until triaged.
 | F-042 | test/e2e/flows/between-runs.spec.ts › F-042 current: neither string shows inside `#fallen` or `#camp-title` | test/e2e/flows/between-runs.spec.ts › F-042 intended: each key is deleted from STR or its text shows (test.fail) |
 | F-043 | test/integration/flows/ending-a-run.test.ts › F-043 current, F-043 evidence; test/e2e/flows/ending-a-run.spec.ts › F-043 current (reload; export and import) | test/e2e/flows/ending-a-run.spec.ts › F-043 intended: a pulled-back run keeps its title after reload (test.fail) |
 | F-044 | test/integration/telemetryWrites.test.ts › F-044 current: with DEV false, Replant writes a run record and a save flushes the buffered loot records; F-044 current: every save rewrites the whole loot log | test/integration/telemetryWrites.test.ts › F-044 intended: with DEV false, no telemetry key is written (expected fail; pins the "shipped builds don't log" branch of the owner decision) |
-| F-045 | test/integration/authorization/matrix.test.ts › OP-027-fallen tier not a number-F-045-current | test/integration/authorization/matrix.test.ts › OP-027-fallen tier not a number-F-045-intended (expected fail) |
+| F-045 | none (fixed, TB-286) | test/integration/authorization/matrix.test.ts › OP-027-fallen tier not a number-F-045 |
 | F-046 | `test/unit/owasp/a01-desktop-shell.test.ts::F-046 throws a URIError on a malformed percent-encoded path (current)` | `test/unit/owasp/a01-desktop-shell.test.ts::F-046 answers a malformed percent-encoded path with a 400 or 404 response (intended)` |
 | F-047 | `test/unit/owasp/a02-misconfiguration.test.ts::F-047 index.html declares no Content-Security-Policy (current)`; `test/unit/owasp/a01-desktop-shell.test.ts::F-047 sets no permission request handler (current)` | `a02-misconfiguration.test.ts::F-047 index.html declares a Content-Security-Policy without inline script (intended)`; `a01-desktop-shell.test.ts::F-047 sets a permission request handler (intended)`; `a01-desktop-shell.test.ts::F-047 the desktop target serves the page with a Content-Security-Policy header or meta (intended)` |
-| F-048 | `test/integration/owasp/a10-exceptional.test.ts::F-048 import returns normally and swaps the game while storage keeps the old save (current)`; test/e2e/flows/settings-and-save.spec.ts › F-048 UI current | `test/integration/owasp/a10-exceptional.test.ts::F-048 a refused write is reported to the caller, or the import leaves the game and storage in step (intended)`; test/e2e/flows/settings-and-save.spec.ts › F-048 UI intended (test.fail) |
+| F-048 | none (fixed, TB-286) | `test/integration/owasp/a10-exceptional.test.ts::F-048 a refused write is reported to the caller, or the import leaves the game and storage in step`; test/e2e/flows/settings-and-save.spec.ts › F-048 an import the browser does not store is not reported as imported |
 | F-049 | none: dev/build-only advisory | none |
 | F-050 | none: dev/build-only advisory | none |
 | F-051 | none: dev/build-only advisory | none |
-| F-052 | `test/integration/owasp/a10-exceptional.test.ts::F-052 buyHw and upgradeBuilding throw a TypeError for an id outside their tables, changing nothing (current)` | `test/integration/owasp/a10-exceptional.test.ts::F-052 buyHw and upgradeBuilding refuse an id outside their tables without throwing (intended)` |
+| F-052 | none (fixed, TB-286) | `test/integration/owasp/a10-exceptional.test.ts::F-052 buyHw and upgradeBuilding refuse an id outside their tables without throwing` |

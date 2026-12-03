@@ -6,7 +6,7 @@ import { NodeId } from './data/skillTree';
 import { EventBus } from './sim/events';
 import { canPullBack, canReplant, choosePath, pullBack, replant } from './sim/prestige';
 import { PathId } from './data/paths';
-import { SimState, createState, freshMeta, freshRun, recompute } from './sim/state';
+import { SimState, createState, freshCamp, freshMeta, freshRun, recompute } from './sim/state';
 import { Inputs, step } from './sim/step';
 import { buy } from './sim/tree';
 import { restartBoss, summonBoss } from './sim/boss';
@@ -17,23 +17,33 @@ import { BuildingId } from './data/camp';
 import { HwId } from './data/heartwood';
 import { equip, reroll, salvage, setFilter, toggleHeirloom, toggleLock } from './sim/loot';
 import { ownedAffixes } from './sim/lootRoll';
-import { Rarity } from './data/loot';
+import { Rarity, freshLoot } from './data/loot';
 import { Save, CURRENT_VERSION, sanitizeSettings } from './save/schema';
-import { clearLoadFailed, clearSave, markLoadFailed, exportSave, importSave, readSave, writeSave } from './save/storage';
+import { clearLoadFailed, clearSave, markLoadFailed, exportSave, importSave, readSave, saveLoadFailed, writeSave } from './save/storage';
 import { LootKind, LootRecord, appendLoot, appendTelemetry, lootRecord, lootStart, readLoot, readTelemetry, runRecord, telemetryJson } from './save/telemetry';
 import { applyGear, setTiers } from './sim/gear';
 import { Stats, deriveStats } from './sim/stats';
 import { SimEvent } from './sim/events';
 import { gain } from './sim/prestige';
 import type { CosmeticId, CosmeticSlot } from './data/achievements';
-import { setTitle, sweepAchievements, trackAchievements, wearCosmetic } from './sim/achievements';
+import { freshAchMeta, freshAchRun, setTitle, sweepAchievements, trackAchievements, wearCosmetic } from './sim/achievements';
 
 /** A fresh RNG seed from the clock: boot, import and wipe all use it, so no two games share a roll sequence (TB-216b). */
 export const clockSeed = (): number => (Date.now() % 2147483647) | 0;
 
-/** Build the sim from a migrated save the way every load does; a boss wave in progress starts over (TB-216b). */
+/** A saved nested object over its fresh default: a missing key gets its default, and a value that is not an object is replaced
+ *  by the default (F-026). */
+function fill<T extends object>(fresh: T, saved: unknown): T {
+  return saved !== null && typeof saved === 'object' && !Array.isArray(saved) ? { ...fresh, ...saved } : fresh;
+}
+
+/** Build the sim from a migrated save the way every load does; a boss wave in progress starts over (TB-216b). Missing keys,
+ *  top-level and in the nested run.ach, meta.loot, meta.camp and meta.ach, take their fresh defaults (F-026). */
 function loadState(seed: number, save: Save): SimState {
-  const s = createState(seed, { ...freshRun(), ...save.run }, { ...freshMeta(), ...save.meta });
+  const run = { ...freshRun(), ...save.run }, meta = { ...freshMeta(), ...save.meta };
+  run.ach = fill(freshAchRun(), run.ach);
+  meta.loot = fill(freshLoot(), meta.loot); meta.camp = fill(freshCamp(), meta.camp); meta.ach = fill(freshAchMeta(), meta.ach);
+  const s = createState(seed, run, meta);
   repairHeartwood(s.meta); restartBoss(s); placeStandingOrders(s);
   return s;
 }
@@ -55,11 +65,12 @@ export class GameController {
 
   constructor(seed = clockSeed()) {
     const save = readSave();
-    let state: SimState | null = null;
-    // a save that migrates but has the wrong shape fails like an unreadable one: backed up, writes blocked (TB-199, TB-216b)
-    if (save) try { state = loadState(seed, save); this.settings = sanitizeSettings(save.settings); } catch { markLoadFailed(); }
+    let state: SimState | null = null, swept: ReturnType<typeof sweepAchievements> = [];
+    // a save that migrates but has the wrong shape fails like an unreadable one: backed up, writes blocked (TB-199, TB-216b);
+    // the achievement sweep runs inside the guard, since it reads nested fields loadState never touches (F-026)
+    if (save) try { state = loadState(seed, save); swept = sweepAchievements(state); this.settings = sanitizeSettings(save.settings); } catch { state = null; markLoadFailed(); }
     this.state = state ?? createState(seed);
-    this.announce(sweepAchievements(this.state));
+    this.announce(state ? swept : sweepAchievements(this.state));
   }
 
   /** Runs one fixed sim step of dt seconds with the current aim (or the latched press). A fallen run gets no aim. */
@@ -156,14 +167,19 @@ export class GameController {
   save(): boolean { appendLoot(this.lootLog); this.lootLog = []; return writeSave(this.toSave()); }
   /** The current game as an export string (base64 JSON). */
   exportSave(): string { return exportSave(this.toSave()); }
-  /** Replaces the game with an imported save: decodes, migrates and loads it, clears the load-failed block, saves and sweeps
-   *  achievements. Throws (leaving the current game in place) when the string does not decode or migrate, or the save fails to
-   *  load. */
+  /** Replaces the game with an imported save: decodes, migrates, loads and sweeps it before anything is written (F-026), then
+   *  clears the load-failed block and saves. Throws, leaving the current game and the stored save in place, when the string
+   *  does not decode or migrate, the save fails to load, or storage refuses the write (F-048). */
   importSave(str: string): void {
-    const s = importSave(str);
-    this.state = loadState(clockSeed(), s); this.reset();
-    this.settings = sanitizeSettings(s.settings); this.lootLog = []; clearLoadFailed(); this.save();
-    this.announce(sweepAchievements(this.state));
+    const s = importSave(str), state = loadState(clockSeed(), s), swept = sweepAchievements(state);
+    const prev = { state: this.state, settings: this.settings, lootLog: this.lootLog }, blocked = saveLoadFailed();
+    this.state = state; this.settings = sanitizeSettings(s.settings); this.lootLog = []; clearLoadFailed();
+    if (!this.save()) {
+      this.state = prev.state; this.settings = prev.settings; this.lootLog = prev.lootLog;
+      if (blocked) markLoadFailed();
+      throw new Error('import not stored');
+    }
+    this.reset(); this.announce(swept);
   }
   /** Wipe drops the buffered loot telemetry too, so a fresh game never logs the old one's drops (TB-199). */
   wipe(): void { clearSave(); this.lootLog = []; this.state = createState(clockSeed()); this.reset(); }

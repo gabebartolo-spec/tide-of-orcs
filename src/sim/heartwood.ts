@@ -28,9 +28,9 @@ export const hwPending = (s: SimState): number => (s.run.fallen ? PRESTIGE.fallG
 /** Heartwood the player may spend now: what is left of meta plus the fall's pending payout (0). */
 export const hwSpendable = (s: SimState): number => hwAvailable(s.meta) + hwPending(s);
 /** Buy allowed: the run has fallen, a next rank exists, its requirements are met and spendable Heartwood covers it. */
-export const canBuyHw = (s: SimState, id: HwId): boolean => { const c = hwCost(s.meta, id); return s.run.fallen && c !== null && hwUnlocked(s.meta, id) && hwSpendable(s) >= c; };
+export const canBuyHw = (s: SimState, id: HwId): boolean => { if (!Object.hasOwn(HW_NODE, id)) return false; const c = hwCost(s.meta, id); return s.run.fallen && c !== null && hwUnlocked(s.meta, id) && hwSpendable(s) >= c; };
 
-/** Buys one rank of Heartwood node id when `canBuyHw` allows (Heartwood is spent implicitly, through `hwSpent`); recomputes
+/** Buys one rank of Heartwood node id when `canBuyHw` allows (an id outside `HW_NODE` is refused, F-052) (Heartwood is spent implicitly, through `hwSpent`); recomputes
  *  stats with heal and pushes `hwBought`. Returns false and changes nothing otherwise. */
 export function buyHw(s: SimState, ev: EventBus, id: HwId): boolean {
   if (!canBuyHw(s, id)) return false;

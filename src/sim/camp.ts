@@ -14,6 +14,7 @@ export const campCost = (m: MetaState, id: BuildingId): { hw: number; mat: numbe
 /** Upgrade allowed: the run has fallen (between runs), a next level exists, spendable Heartwood covers it, and the building's
  *  material stock covers its material cost. */
 export function canUpgrade(s: SimState, id: BuildingId): boolean {
+  if (!Object.hasOwn(BUILDING, id)) return false;   // an id outside the table is refused (F-052)
   const c = campCost(s.meta, id);
   return s.run.fallen && c !== null && hwSpendable(s) >= c.hw && (s.meta.camp.mats[BUILDING[id].mat] ?? 0) >= c.mat;
 }
