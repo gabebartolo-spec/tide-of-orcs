@@ -1,4 +1,7 @@
 name: CI
+# The PR gate (intake Phase 4, director 2026-12-03): every PR and every push to main runs lint, the unit and integration
+# tests (incl. the access matrix and route ratchet), the dependency audit of shipped packages, the balance smoke run, the
+# build, and the Playwright browser tests. No scheduled runs.
 on:
   push:
     branches: [main]
@@ -14,5 +17,16 @@ jobs:
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }   # the web build never runs Electron
       - run: npm run lint
       - run: npm test
+      - run: npm audit --omit=dev --audit-level=high   # shipped packages only; build-tool advisories don't fail the gate
       - run: npm run balance -- --minutes 30 --policy greedy --quiet
       - run: npm run build
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

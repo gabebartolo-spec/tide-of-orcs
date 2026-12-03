@@ -137,7 +137,7 @@ Layer map (who may import whom, as the code does it today):
 | An item icon | `public/items/<id>.webp`, looked up by `src/data/itemArt.ts` | Rendered from the approved Meshy model (`meshy_output/APPROVED.md`, `render_icons.py`, `centre_icons.py`) |
 | A panel, tab or HUD piece | `src/ui/` (a module per pane), markup in `index.html`, styles in `src/ui/style.css` | Copy in `src/data/strings.ts::STR` |
 | A save field | `src/save/schema.ts` (bump `CURRENT_VERSION`), a step in `src/save/migrate.ts::migrations`, and a fixture `src/save/fixtures/v<old>.ts` | Ask the director first (CLAUDE.md); `src/save/oldSaves.test.ts` plays every fixture |
-| A test | a unit test as `<module>.test.ts` beside the module (or under `test/unit/`); a GameController or save round trip under `test/integration/`; a browser test as `test/e2e/<name>.spec.ts` | Shared helpers are in `test/helpers/` (`test/helpers/memoryStorage.ts::installMemoryStorage`, `test/helpers/controller.ts::freshController`, `test/helpers/clock.ts::fixClock`). `npm run test` runs unit and integration; e2e runs only under `npm run test:e2e` or `test:all` |
+| A test | a unit test as `<module>.test.ts` beside the module (or under `test/unit/`); a GameController or save round trip under `test/integration/`; a browser test as `test/e2e/<name>.spec.ts` | Shared helpers are in `test/helpers/` (`test/helpers/memoryStorage.ts::installMemoryStorage`, `test/helpers/controller.ts::freshController`, `test/helpers/clock.ts::fixClock`). `npm run test` runs unit and integration; e2e runs under `npm run test:e2e` or `test:all`, and on every PR in CI |
 | A balance experiment | a jobs file in `sim/batches/`, then point `sim/batches/RUN` at it on a `claude/**` branch | `.github/workflows/balance-batch.yml` runs it. A local run writes to `sim/out/` (ignored); results worth keeping are committed under `sim/results/<label>/` |
 | A capture or perf check | `tools/<name>.mjs` | Needs `npm run dev` on a port and a Chrome debug port, as each header says |
 | A session log | `docs/log/YYYY-MM-DD.md` | CLAUDE.md "Working in this repo" |
@@ -156,7 +156,7 @@ Layer map (who may import whom, as the code does it today):
 | `.gitignore` | Ignores build output, `sim/out`, `release`, `tools/typeface/out` |
 | `tools/trailer/.gitignore` | Ignores the trailer rig's `out/` and `out2/` |
 | `public/manifest.webmanifest` | Web app manifest linked from `index.html` |
-| `.github/workflows/ci.yml` | On push to main and PRs: lint, test, a 30-minute greedy balance run, build |
+| `.github/workflows/ci.yml` | On push to main and PRs: lint, test, audit of shipped packages, a 30-minute greedy balance run, build; a second job runs the Playwright e2e layer |
 | `.github/workflows/itch.yml` | On `m*` and `v*` tags or by hand: lint, test, build, stamp `dist/build.json`, push to itch.io with butler |
 | `.github/workflows/balance-batch.yml` | On `claude/**` pushes that change `sim/batches/RUN`: one job per batch label |
 
