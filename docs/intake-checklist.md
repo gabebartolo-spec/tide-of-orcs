@@ -62,6 +62,8 @@ the evidence on the lines right below the item.
 
 ## Phase 4: Gate
 
-- [ ] Wire the PR gate: unit and cheap integration layers on every PR, heavy layers on a schedule
-- [ ] Note the gate's environment needs and scope around known pre-existing failures
+- [x] Wire the PR gate: unit and cheap integration layers on every PR, heavy layers on a schedule
+  - 2026-12-03: .github/workflows/ci.yml. Job `check` (lint, unit and integration incl. the access matrix and route ratchet, `npm audit --omit=dev --audit-level=high`, balance smoke, build) and job `e2e` (Chromium install, `npm run test:e2e`) both run on every PR and push to main. Director: e2e on every PR, no scheduled runs (unreleased passion project). No secrets scan: gitleaks not installed and its licence not read. Local: YAML parses, lint 0, 1095 passed / 39 expected fail / 1 skipped, prod audit exit 0; actionlint not installed, so CI is the first real run.
+- [x] Note the gate's environment needs and scope around known pre-existing failures
+  - 2026-12-03: Needs: ubuntu-latest, Node 22, `npm ci` with `ELECTRON_SKIP_BINARY_DOWNLOAD=1`, Chromium from `npx playwright install --with-deps chromium`, loopback port 4318 free (vite preview; test/setup/e2eGlobalSetup.ts aborts on any non-loopback target). Known failures: none fail the gate. The 39 Vitest intended twins are `it.fails`, the 5 user-flow e2e twins `test.fail`, the 3 a05 twins `test.fixme`; the 16 build-tool advisories (F-049, F-050, F-051) are devDependencies and outside `--omit=dev`. Electron shell is not exercised in CI. Recorded in docs/architecture/external-integrations.md and file-tree.md.
 - [ ] Close out the findings tracker: every finding ticketed, accepted as a risk, fixed or invalid

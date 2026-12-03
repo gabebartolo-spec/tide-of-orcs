@@ -131,7 +131,7 @@ Solid edges are direct calls; dotted edges are paths that exist in code but that
 **Where it is initialized / configured.** `.github/workflows/ci.yml`, `.github/workflows/balance-batch.yml`, `.github/workflows/itch.yml`. All three run on `ubuntu-latest` with Node 22, `npm ci` and `ELECTRON_SKIP_BINARY_DOWNLOAD: 1`.
 
 **Integration points.**
-- `ci.yml`: lint, test, a 30-minute greedy balance run, build.
+- `ci.yml`: the PR gate. Job `check`: lint, test (unit and integration), `npm audit --omit=dev --audit-level=high`, a 30-minute greedy balance run, build. Job `e2e`: installs Chromium (`npx playwright install --with-deps chromium`) and runs `npm run test:e2e`. Both run on every PR and every push to main; nothing runs on a schedule.
 - `balance-batch.yml`: triggered by a push to a `claude/**` branch that changes `sim/batches/RUN`. A `plan` job reads the jobs file and seeds, a matrix `run` job (up to 20 in parallel, 300-minute timeout) uploads each label's output as an artifact, and a `collect` job downloads them, writes `sim/results/<name>/`, commits as `github-actions[bot]` and pushes with up to three rebase retries.
 - `itch.yml`: see below.
 
