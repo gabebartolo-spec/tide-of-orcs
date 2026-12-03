@@ -26,6 +26,7 @@ import { Stats, deriveStats } from './sim/stats';
 import { SimEvent } from './sim/events';
 import { gain } from './sim/prestige';
 import type { CosmeticId, CosmeticSlot } from './data/achievements';
+import { clampLoaded } from './sim/loadClamp';
 import { freshAchMeta, freshAchRun, setTitle, sweepAchievements, trackAchievements, wearCosmetic } from './sim/achievements';
 
 /** A fresh RNG seed from the clock: boot, import and wipe all use it, so no two games share a roll sequence (TB-216b). */
@@ -38,11 +39,13 @@ function fill<T extends object>(fresh: T, saved: unknown): T {
 }
 
 /** Build the sim from a migrated save the way every load does; a boss wave in progress starts over (TB-216b). Missing keys,
- *  top-level and in the nested run.ach, meta.loot, meta.camp and meta.ach, take their fresh defaults (F-026). */
+ *  top-level and in the nested run.ach, meta.loot, meta.camp and meta.ach, take their fresh defaults (F-026); then every value
+ *  is corrected into its data table (`sim/loadClamp.ts`, F-027). */
 function loadState(seed: number, save: Save): SimState {
   const run = { ...freshRun(), ...save.run }, meta = { ...freshMeta(), ...save.meta };
   run.ach = fill(freshAchRun(), run.ach);
   meta.loot = fill(freshLoot(), meta.loot); meta.camp = fill(freshCamp(), meta.camp); meta.ach = fill(freshAchMeta(), meta.ach);
+  clampLoaded(run, meta);
   const s = createState(seed, run, meta);
   repairHeartwood(s.meta); restartBoss(s); placeStandingOrders(s);
   return s;
