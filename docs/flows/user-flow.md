@@ -12,7 +12,7 @@ sources:
   - src/ui/paths.ts
   - src/ui/style.css
   - desktop/main.cjs
-related: [domain/user-model.md, domain/features.md, architecture/api-reference.md, architecture/file-tree.md, security/authorization.md]
+related: [domain/user-model.md, domain/features.md, architecture/api-reference.md, architecture/file-tree.md, security/authorization.md, system-description.md]
 ---
 # User Flows
 

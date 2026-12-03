@@ -5,7 +5,7 @@ sources:
   - src/save/telemetry.ts
   - src/game.ts
   - src/saveTriggers.ts
-related: [architecture/data-model.md, architecture/api-reference.md, architecture/external-integrations.md, operations/configuration.md, domain/features.md]
+related: [architecture/data-model.md, architecture/api-reference.md, architecture/external-integrations.md, operations/configuration.md, domain/features.md, system-description.md]
 ---
 # Analytics Events
 

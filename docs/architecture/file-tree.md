@@ -15,7 +15,7 @@ sources:
   - sim/*.ts
   - desktop/main.cjs
   - .github/workflows/*.yml
-related: [intake-existing-docs.md, architecture/data-model.md, architecture/external-integrations.md, architecture/api-reference.md, flows/user-flow.md]
+related: [intake-existing-docs.md, architecture/data-model.md, architecture/external-integrations.md, architecture/api-reference.md, flows/user-flow.md, system-description.md]
 ---
 # File Tree
 

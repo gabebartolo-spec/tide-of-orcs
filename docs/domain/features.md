@@ -38,7 +38,7 @@ sources:
   - src/render/quality.ts
   - src/audio/engine.ts
   - desktop/main.cjs
-related: [architecture/api-reference.md, architecture/data-model.md, domain/user-model.md, domain/glossary.md, security/authorization.md, flows/user-flow.md, operations/analytics-events.md]
+related: [architecture/api-reference.md, architecture/data-model.md, domain/user-model.md, domain/glossary.md, security/authorization.md, flows/user-flow.md, operations/analytics-events.md, system-description.md]
 ---
 # Features
 

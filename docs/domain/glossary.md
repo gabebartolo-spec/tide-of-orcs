@@ -23,7 +23,7 @@ sources:
   - src/sim/lootRoll.ts
   - src/sim/achievements.ts
   - src/render/quality.ts
-related: [architecture/data-model.md, domain/features.md, domain/user-model.md, intake-existing-docs.md]
+related: [architecture/data-model.md, domain/features.md, domain/user-model.md, intake-existing-docs.md, system-description.md]
 ---
 # Glossary
 

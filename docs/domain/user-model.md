@@ -10,7 +10,7 @@ sources:
   - src/sim/boss.ts
   - src/sim/step.ts
   - src/ui/panel.ts
-related: [architecture/data-model.md, architecture/api-reference.md, domain/features.md, domain/glossary.md, security/security.md, security/authorization.md, flows/user-flow.md]
+related: [architecture/data-model.md, architecture/api-reference.md, domain/features.md, domain/glossary.md, security/security.md, security/authorization.md, flows/user-flow.md, system-description.md]
 ---
 # Player Model
 

@@ -19,7 +19,7 @@ sources:
   - sim/run.ts
   - sim/batch.ts
   - sim/arena.ts
-related: [security/security.md, architecture/external-integrations.md, architecture/data-model.md, operations/analytics-events.md]
+related: [security/security.md, architecture/external-integrations.md, architecture/data-model.md, operations/analytics-events.md, system-description.md]
 ---
 # Configuration
 
