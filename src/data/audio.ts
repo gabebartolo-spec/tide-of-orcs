@@ -1,6 +1,7 @@
 /** Audio cue table: which SFX file each sim event plays, at what gain, how often. Files live in public/audio/<cue>.ogg|.mp3. */
 import type { SimEvent } from '../sim/events';
 
+/** Every SFX cue name; `CUES` gives each its gain, rate limit and file. */
 export type Cue =
   | 'loose' | 'arrowHit' | 'knife' | 'ignite' | 'orcHit' | 'orcDeath' | 'bruteDeath' | 'bossRoar'
   | 'wallThud' | 'wallCreak' | 'wallFall' | 'rallyHorn' | 'replant' | 'click' | 'bought' | 'denied'
@@ -14,6 +15,7 @@ export const AMBIENT = 'ambient';
 
 /** Music beds, alternated each run; Replant crossfades to the next. Files: public/audio/<bed>.ogg|.mp3. */
 export const MUSIC = ['music-a', 'music-b'] as const;
+/** A music bed name. */
 export type Bed = (typeof MUSIC)[number];
 
 /** Boss-wave track: plays from its start on `bossStart`, fades back to the run's bed on `bossEnd` or Replant. */
@@ -104,7 +106,9 @@ export const CUES: Record<Cue, CueDef> = {
 
 /** UI sound hook (TB-195a): the kit calls `uiSound(cue)`; main.ts points it at the audio engine. Never throws, so a missing engine or file is silent. */
 let uiSink: (c: Cue) => void = () => {};
+/** Points the UI sound hook at a player (main.ts passes the audio engine). */
 export function setUiSound(fn: (c: Cue) => void): void { uiSink = fn; }
+/** Plays a UI cue through the hook; any throw is swallowed. */
 export function uiSound(c: Cue): void { try { uiSink(c); } catch { /* silent until the UI sound set lands */ } }
 
 /** Drop chime per rarity; a common one is the quiet tick. */

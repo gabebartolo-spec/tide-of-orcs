@@ -1,3 +1,4 @@
+/** The Camp UI (TB-188b): building effect text, the field hit test for a building, and the building card and materials list. */
 import { BUILDING, BUILDINGS, BuildingId, CAMP_FX, MAT_IDS, MAT_NAMES } from '../data/camp';
 import { CAMP_DRAW_ORDER, CAMP_SPOTS } from '../data/presentation';
 import { STR } from '../data/strings';
@@ -58,7 +59,9 @@ export class CampPane {
     this.render();
   }
 
+  /** Open `id`'s card on the field and focus its upgrade button. */
   show(id: BuildingId): void { this.open = id; this.card.hidden = false; this.renderCard(); this.card.querySelector<HTMLButtonElement>('button[data-camp]')?.focus({ preventScroll: true }); }
+  /** Close the building card. */
   close(): void { this.open = null; this.card.hidden = true; }
 
   /** One building's block: name and level, what it gives now and next, the price with owned counts, the button. */
@@ -80,6 +83,7 @@ export class CampPane {
       ${btn}`;
   }
 
+  /** Redraw the open card, if any. */
   renderCard(): void {
     if (!this.open) return;
     this.card.innerHTML = `<button class="ghost x" data-close aria-label="${STR.cardClose}">✕</button>${this.block(this.open, true)}`;

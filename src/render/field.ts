@@ -1,3 +1,5 @@
+/** The battlefield renderer: sky, treeline, ground, wall, actors, shots and every effect, drawn from sim state and the sim's
+ *  events. Never mutates sim state. */
 import { wallX } from '../sim/wallLine';
 import { barFrac } from '../sim/barricade';
 import { WallDamage } from './wallDamage';
@@ -64,6 +66,8 @@ function drawnEvent<E extends SimEvent>(e: E): E {
   return m as unknown as E;
 }
 
+/** Draws the field canvas. `consume` turns the step's sim events into effects; `draw` advances those effects by `dt` and paints
+ *  the frame; `toWorld` maps a pointer to plain coordinates. */
 export class FieldRenderer {
   private g: CanvasRenderingContext2D;
   private fx = new Particles();
@@ -115,6 +119,7 @@ export class FieldRenderer {
   /** Drawn row of a member of the elf's post (elf, companion archers, ballista) standing on sim row `y`: the post's rows are spread over
    *  the meadow, its back member's feet `DEPTH.postClear` below the bush skirt, so nobody on the post stands on the skirt or in the wood. */
   private postY(y: number): number { const r = this.postRows; return r.lo + ((y - r.a) / (r.b - r.a)) * (r.hi - r.lo); }
+  /** Depth scale for an actor on post row `y`, read at the row it is drawn on. */
   private postK(y: number): number { return depthScale(worldY(this.postY(y))); }
   private hudPx = 0; private hudT = 0;
   /** Client px to plain coordinates; null off the plain unless `clamp` pins it to the edge (TB-216c). */
@@ -286,6 +291,8 @@ export class FieldRenderer {
     this.fx.arc(x, y + 4, Bl.r, ang + 0.25, Bl.half, P.blade, P.cream, Bl.width, Bl.life);
   }
 
+  /** Advance the render-side effects by `dt` seconds and paint one frame of state `s`; `aim` is the strike circle's centre, or null
+   *  when the player is not aiming. */
   draw(s: SimState, dt: number, aim: { x: number; y: number } | null = null): void {
     const g = this.g; this.sim = s;
     this.fx.update(dt); this.clock += dt;

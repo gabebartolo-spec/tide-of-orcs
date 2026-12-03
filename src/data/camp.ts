@@ -1,12 +1,15 @@
-import { OrcKind } from './orcs';
-
 /** Elf encampment (TB-188a, docs/plans/elf-encampment.md). Permanent buildings paid in Heartwood plus each building's own
  *  material, which common orcs drop during a run and which is kept across runs. Every number here is a PLACEHOLDER, UNTUNED
  *  (director, 3 Nov: no balance sims yet); docs/BALANCE.md ## Proposed P-188 lists them. Ids are stable save keys. */
+import { OrcKind } from './orcs';
 
+/** The four encampment buildings (save keys). */
 export type BuildingId = 'bowyer' | 'forge' | 'kitchen' | 'training';
+/** Camp material ids (save keys). */
 export type MatId = 'sinew' | 'iron' | 'meat' | 'hide';
+/** Level per building (absent = 0). */
 export type CampLevels = Partial<Record<BuildingId, number>>;
+/** Banked count per material (absent = 0). */
 export type Mats = Partial<Record<MatId, number>>;
 
 /** costs[n] is the price of level n+1; max level is costs.length (3, director 3 Nov). */

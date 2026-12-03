@@ -12,6 +12,8 @@ export const FPS = 30;
 export const URL = process.env.TIDE_URL ?? 'http://localhost:5270/';
 export const OUT_W = 1920, OUT_H = 1080;
 
+/** Like rig.mjs's openGame at 1920x1080 and device scale `dsf`, plus: toasts and loot banners hidden, the field backing store held
+ *  at `scale` x its CSS size, and the draw gap set so the field draws at most once per output frame. Returns the browser and page. */
 export async function openGame({ scale = 3, dsf = 1 } = {}) {
   const browser = await pw.chromium.launch({ args: ['--disable-gpu-vsync', '--enable-unsafe-swiftshader'] });
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: dsf });

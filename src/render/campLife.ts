@@ -1,11 +1,10 @@
-import { BUILDINGS, BuildingId } from '../data/camp';
-import { CAMP_ART, CAMP_LIFE } from '../data/presentation';
-import { P } from './palette';
-
 /** Camp idle life (TB-188f, docs/plans/elf-encampment.md §1): forge sparks, dust from the training
  *  ring, drawn over the Camp scene. One fixed pool of particles in typed arrays, no
  *  allocation per frame. It only advances when CampScene draws, and main.ts draws the scene only while the Camp tab is shown,
  *  so it stops with the tab. Reads levels; never touches sim state. */
+import { BUILDINGS, BuildingId } from '../data/camp';
+import { CAMP_ART, CAMP_LIFE } from '../data/presentation';
+import { P } from './palette';
 
 type Ctx = CanvasRenderingContext2D;
 type Kind = 'sparks' | 'dust' | 'buildDust' | 'mote';
@@ -16,6 +15,7 @@ const MAX_DT = 0.1;
 
 const rnd = (r: readonly [number, number]): number => r[0] + Math.random() * (r[1] - r[0]);
 
+/** The camp's particle pool: forge sparks, training-ring dust and the dust and motes of an upgrade. */
 export class CampLife {
   private readonly n = CAMP_LIFE.cap;
   private x = new Float32Array(this.n); private y = new Float32Array(this.n);

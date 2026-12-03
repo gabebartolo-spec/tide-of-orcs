@@ -1,3 +1,7 @@
+/** Browser entry point (loaded by index.html): builds the GameController, renderers, Panel and AudioEngine, wires pointer aim,
+ *  mute, the camp scene, visibility and resize handling, and runs the requestAnimationFrame loop: fixed STEP sim ticks with
+ *  interpolation, event fan-out to field, panel and audio, paced draws, a HUD refresh every 0.15 s and an autosave every 20 s.
+ *  Side effects: DOM listeners, localStorage (`tide.muted`), a fetch of ./build.json, and `window.__tide` in dev builds. */
 import { guard, report } from './frameGuard';
 import { bindSaveTriggers } from './saveTriggers';
 import { STEP } from './data/balance';
@@ -24,20 +28,25 @@ const field = new FieldRenderer(fieldCanvas);
 const tree = new TreeRenderer(document.getElementById('tree') as HTMLCanvasElement);
 // reduced motion is applied before the Panel exists: a save that loads already fallen builds its report board at once (TB-219)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+/** Applies the reduced-motion choice (Settings, else the OS query) to field and tree, and as `data-calm` on <html>. */
 const applyMotion = () => { field.reducedMotion = wantsCalm(game.settings.reducedMotion, reduced.matches); tree.reducedMotion = field.reducedMotion; document.documentElement.toggleAttribute('data-calm', field.reducedMotion); };
 applyMotion(); reduced.addEventListener('change', applyMotion);
 const panel = new Panel(game, tree);
 const audio = new AudioEngine();
 // Mute (TB-196): M, the Settings button and the corner button share one state, kept in localStorage (TB-218); automated browsers (agents' screenshots) start muted.
 const MUTE_KEY = 'tide.muted';
+/** The saved mute flag; false when storage is blocked. */
 const storedMute = (): boolean => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; } };
 let muted = navigator.webdriver || storedMute();
+/** Sets the audio volume from Settings, or 0 while muted. */
 const applyVolume = (): void => audio.setVolume(muted ? 0 : game.settings.volume);
 const muteSettings = document.getElementById('btn-mute') as HTMLElement, muteCorner = document.getElementById('btn-mute-corner') as HTMLElement;
+/** Mirrors the mute state on both mute buttons (aria-pressed, label). */
 const syncMute = (): void => {
   for (const b of [muteSettings, muteCorner]) b.setAttribute('aria-pressed', String(muted));
   muteSettings.textContent = muted ? STR.soundOff : STR.soundOn; muteCorner.setAttribute('aria-label', muted ? STR.soundOff : STR.soundOn);
 };
+/** Sets mute, stores it (best effort), and updates volume and buttons. */
 const setMuted = (m: boolean): void => { muted = m; try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* storage blocked: lasts this page only */ } applyVolume(); syncMute(); };
 applyVolume(); syncMute();
 for (const b of [muteSettings, muteCorner]) b.addEventListener('click', () => setMuted(!muted));
@@ -56,28 +65,37 @@ setUiSound((c) => audio.play(c));
 // bottom) and below the HUD. One pointer owns the aim (AimTracker): when it lifts the aim clears.
 // A pen aims only in contact; a mouse follows the cursor and clears on leave.
 const tracker = new AimTracker();
+/** The root font size in CSS px (1 rem). */
 const remPx = (): number => parseFloat(getComputedStyle(document.documentElement).fontSize);
 const insetProbe = document.createElement('div');
 insetProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
 document.body.appendChild(insetProbe);
+/** The device's safe-area insets in CSS px, read from a hidden probe element; 0 where unsupported. */
 const insets = (): Insets => { const c = getComputedStyle(insetProbe); return { left: parseFloat(c.paddingLeft) || 0, right: parseFloat(c.paddingRight) || 0, bottom: parseFloat(c.paddingBottom) || 0 }; };
+/** Aims a touch or pen contact at client (cx, cy): `aimPoint` lifts it above the fingertip and clear of the HUD and gesture bar,
+ *  then the point is clamped onto the plain. Calls `game.setAim`, or `game.dropAim` when no world point results. */
 const aimAt = (type: 'touch' | 'pen', cx: number, cy: number): void => {
   const fr = fieldCanvas.getBoundingClientRect(), hud = document.getElementById('hud')?.getBoundingClientRect();
   const p = aimPoint(type, cx, cy, fr, remPx(), insets().bottom, hud && hud.height > 0 ? hud.bottom - fr.top : 0);   // never behind the HUD plates or the gesture bar
   const w = field.toWorld(p.x, p.y, true);   // a captured finger can slide off the canvas: keep the circle on the plain
   if (w) game.setAim(w.x, w.y); else game.dropAim();
 };
+/** Mouse aim follows the cursor; over the extra meadow outside the plain it clears the aim (holds fire). */
 const mouseAim = (e: PointerEvent): void => {
   // the plain sits inside a full-window view (TB-207); the mouse over the extra meadow holds fire (TB-216c)
   const p = field.toWorld(e.clientX, e.clientY, false);
   if (p) game.setAim(p.x, p.y); else game.clearAim();
 };
+/** A pointer's aim type: pen stays pen, everything else non-mouse counts as touch. */
 const contactType = (e: PointerEvent): 'touch' | 'pen' => (e.pointerType === 'pen' ? 'pen' : 'touch');
+/** A touch or pen contact ended: if it owned the aim, a cancel drops the aim at once and a lift clears it (a latched press
+ *  still fires once). */
 const releaseContact = (e: PointerEvent): void => {
   const r = tracker.release(e.pointerId);
   if (!r.wasOwner) return;
   if (e.type === 'pointercancel') game.dropAim(); else game.clearAim();
 };
+/** Forgets every contact and drops the aim (window blur, hidden page). */
 const dropAllAim = (): void => { tracker.reset(); game.dropAim(); };
 fieldCanvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse') { mouseAim(e); return; }
@@ -103,6 +121,7 @@ addEventListener('contextmenu', (e) => { if (matchMedia('(pointer: coarse)').mat
 (document.getElementById('turn-msg') as HTMLElement).textContent = STR.turnSideways;
 // any press or key skips the replant ceremony
 const treeWrap = document.querySelector('.treewrap') as HTMLElement;
+/** Skips the replant ceremony when one is playing. */
 const skipCeremony = (): void => { if (field.ceremony.active) field.ceremony.skip(); };
 fieldCanvas.addEventListener('pointerdown', skipCeremony); addEventListener('keydown', skipCeremony);
 void field.sprites.load();
@@ -120,11 +139,14 @@ const STALL_S = 0.1;
 let lastDraw = 0, drawDt = 0;
 // A hidden page saves (saveTriggers), suspends audio and holds the sim; coming back resets the clock, so there is no catch-up burst (TB-218)
 let away = false;
+/** The page was hidden: hold the sim, suspend audio and drop the aim. */
 const goAway = (): void => { away = true; audio.suspend(); dropAllAim(); };
 let resync = false;   // the next frame restarts the clock from its own timestamp (an event time can be later than a frame's)
+/** The page is back: restart the clock from the next frame (no catch-up) inside a settle window, and resume audio. */
 const comeBack = (): void => { away = false; resync = true; settleUntil = performance.now() + SETTLE_MS; audio.resume(); };
 // a resize or rotation re-arms a settle window: for SETTLE_MS every frame advances at most one tick, so a slow layout frame is never caught up (TB-218)
 const SETTLE_MS = 600; let settleUntil = 0;
+/** A resize or rotation: restart the clock and open a settle window. */
 const settle = (): void => { resync = true; settleUntil = performance.now() + SETTLE_MS; };
 addEventListener('resize', settle); addEventListener('orientationchange', settle);
 document.addEventListener('visibilitychange', () => { if (document.hidden) goAway(); else comeBack(); });
@@ -137,6 +159,9 @@ function frame(now: number): void {
   try { step(now); } catch (e) { report('frame', e); }
   requestAnimationFrame(frame);
 }
+/** One animation frame at time `now` (ms): holds while away or in phone portrait, otherwise advances the sim in fixed STEP
+ *  ticks (frame dt capped at 0.25 s, one step after a stall or inside a settle window), fans the drained events out, draws
+ *  the field, camp and tree on the paced cadence, refreshes the HUD and autosaves. Each part runs under `guard`. */
 function step(now: number): void {
   if (away || portraitMq.matches) { last = now; lastDraw = 0; return; }
   if (resync) { resync = false; last = now; acc = 0; }

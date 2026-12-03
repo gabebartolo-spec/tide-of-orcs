@@ -1,3 +1,4 @@
+/** The Camp tab's canvas: backdrop, fauna, buildings and decor, and idle life, drawn in scene units. */
 import { quality, renderScale } from './quality';
 import { BuildingId } from '../data/camp';
 import { CAMP_SCENE, CampDecorId, QUALITY } from '../data/presentation';
@@ -28,6 +29,8 @@ export class CampScene {
     clearTimeout(this.resizeTimer); this.resizeTimer = window.setTimeout(() => this.resize(), QUALITY.resizeSettleMs);
   }
 
+  /** Fit the backing store to the canvas box at the shared render scale, and recompute the scale `k` and offset that make the
+   *  scene cover the canvas, centred (the overflow is cropped). */
   resize(): void {
     const r = this.canvas.getBoundingClientRect();
     this.dpr = renderScale(r.width, r.height);   // the shared backing scale (TB-218 P3)

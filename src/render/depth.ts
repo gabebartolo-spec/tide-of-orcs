@@ -1,3 +1,5 @@
+/** The field's fake depth (TB-232): world rows to drawn rows and back, actor scale and aerial haze by row. Module state holds the
+ *  meadow's back row for the current view. */
 import { FIELD } from '../data/balance';
 import { DEPTH as D } from '../data/presentation';
 
@@ -29,6 +31,7 @@ export function worldY(v: number): number {
  *  way a real ground plane's does. The one row -> scale rule every drawn thing uses. */
 export function depthScale(y: number): number { return D.far + (D.near - D.far) * clamp01((depthY(y) - T) / R); }
 
+/** Smoothstep of u clamped to 0..1. */
 const smooth = (u: number): number => { const v = clamp01(u); return v * v * (3 - 2 * v); };
 /** Aerial haze over world row `y`, with the crown line at `sky`: none at the crowns rising over `feather` to `hazeSky`, easing to `haze` on the meadow's back row, then
  *  easing out to none `hazeTo` of the way to the front. Continuous and never rising toward the front, so the wood's near trees stay

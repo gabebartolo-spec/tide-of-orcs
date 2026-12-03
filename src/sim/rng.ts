@@ -1,6 +1,8 @@
 /** mulberry32: small, fast, seedable. Sim must only use this, never Math.random. */
 export interface Rng { next(): number; readonly seed: number }
 
+/** A mulberry32 generator seeded with seed (coerced to uint32); `next()` returns a float in [0, 1). The same seed always gives
+ *  the same sequence. */
 export function createRng(seed: number): Rng {
   let a = seed >>> 0;
   return {

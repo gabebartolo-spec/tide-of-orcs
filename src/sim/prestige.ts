@@ -1,3 +1,5 @@
+/** Prestige: the voluntary pull-back, the specialisation path pick and Replant, which starts a fresh run and keeps the tree,
+ *  banked starlight and all meta. Called through `src/game.ts`. */
 import { PRESTIGE } from '../data/balance';
 import { EventBus } from './events';
 import { SimState, createState, freshRun, recompute } from './state';
@@ -16,6 +18,8 @@ export const canReplant = (s: SimState): boolean => s.run.fallen || (s.run.wave 
  *  the summary and the Grove page follow, and Heartwood is the same as a fall at this wave. */
 export const canPullBack = (s: SimState): boolean => !s.run.fallen && s.run.wave >= PRESTIGE.voluntaryWave;
 
+/** Ends a standing run by choice (from wave 12): marks it fallen, records the best wave and pushes `barricadeFell` with
+ *  `chosen: true`. Returns false when `canPullBack` says no. */
 export function pullBack(s: SimState, ev: EventBus): boolean {
   if (!canPullBack(s)) return false;
   s.run.fallen = true; s.meta.bestWave = Math.max(s.meta.bestWave, s.run.wave);

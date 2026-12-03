@@ -64,6 +64,7 @@ function shop(s: SimState, ev: EventBus): void {
   s.run.fallen = false; recompute(s); s.run.barHp = s.stats.barMax;
 }
 
+/** A fresh state at the arena wave with the starting budget, the loaded player's tree, tier and meta when --load is given, and the path. */
 function arenaState(seed: number): SimState {
   const run = freshRun(); run.wave = wave; run.starlight = budget;
   if (loaded) { run.levels = structuredClone(loaded.levels); run.tier = loaded.tier; }
@@ -72,6 +73,8 @@ function arenaState(seed: number): SimState {
   return s;
 }
 
+/** One arena fight: shop, place the vanguard, spawn the orders (every orc as `swap` when given) with the wave held, and tally for
+ *  `secs` seconds or until the wall falls. */
 function fight(seed: number, swap: OrcKind | null): Tally {
   const s = arenaState(seed), ev = new EventBus();
   shop(s, ev); ev.drain();
@@ -100,6 +103,7 @@ function fight(seed: number, swap: OrcKind | null): Tally {
 }
 
 const fmt = (r: Record<string, number>) => Object.entries(r).map(([k, n]) => `${k} ${n}`).join(', ') || '-';
+/** Print one table: a fight per seed, then the averages. */
 function report(label: string, swap: OrcKind | null): void {
   const all: Tally[] = [];
   console.log(`\n## ${label}`);

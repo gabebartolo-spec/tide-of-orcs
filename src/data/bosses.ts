@@ -1,3 +1,5 @@
+/** Boss-wave data (TB-081, TB-148, TB-230, TB-277): when boss waves unlock, their mini-wave scripts, the boss roster and its
+ *  traits, tier scaling, and Heartwood and loot payouts. Read by `sim/boss.ts`, `sim/step.ts`, render and UI. */
 import { OrcKind } from './orcs';
 
 /** Boss waves (TB-081). Every `every` waves one unlocks; the player summons it whenever they like. Mirrors docs/GDD.md §4. */
@@ -72,6 +74,7 @@ export const BOSS_ROSTER = [
   { id: 'warchief', name: 'Thrumm the War-Chief', sprite: 'warchief', trait: 'drum', late: true },
   { id: 'unbroken', name: 'Gorrak the Unbroken', sprite: 'unbroken', trait: 'rage', late: true },
 ] as const;
+/** A late roster boss's power: calls hounds, casts fireballs, drums the field, or rages. */
 export type BossTrait = 'hounds' | 'fire' | 'drum' | 'rage';
 /** The trait of a roster boss id, or null for the five first bosses (they fight as the plain Warboss). */
 export const bossTrait = (id: string): BossTrait | null => (BOSS_ROSTER.find((b) => b.id === id) as { trait?: BossTrait } | undefined)?.trait ?? null;
@@ -86,7 +89,9 @@ export const BOSS_FX = {
   fireEvery: 3, fireR: 1.6, fireHits: 1, shamanQuick: 1.5,
   rage2At: 0.25, rage2Hit: 1.5,
 } as const;
+/** One BOSS_ROSTER entry. */
 export type BossEntry = (typeof BOSS_ROSTER)[number];
+/** A roster boss id. */
 export type BossId = BossEntry['id'];
 
 /** The roster boss a boss wave at this wave brings: the nth boss wave brings entry n − 1 (25 → 0), repeating; below the first counts as the first. */
@@ -105,6 +110,9 @@ export const TIERS = {
   hw: 1,      // boss Heartwood × (1 + hw × (tier − 1))
 };
 
+/** Orc HP multiplier at boss tier t: TIERS.hp^(t−1). */
 export const tierHp = (tier: number): number => TIERS.hp ** (tier - 1);
+/** Starlight multiplier at boss tier t: TIERS.loot^(t−1). */
 export const tierLoot = (tier: number): number => TIERS.loot ** (tier - 1);
+/** Boss-wave Heartwood multiplier at tier t: 1 + TIERS.hw × (t−1). */
 export const tierHw = (tier: number): number => 1 + TIERS.hw * (tier - 1);

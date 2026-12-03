@@ -61,6 +61,7 @@ export const VANGUARD = {
   spear: { cost: 6, hp: 5, dmg: 1.6 * (50 / 15) / 0.8, cd: 50 / 15, reach: 28, cleave: false },
   blade: { cost: 18, hp: 4, dmg: 1.4 * (55 / 15) / 0.45, cd: 55 / 15, reach: 34, cleave: true },
 } as const;
+/** Vanguard kinds: the spearman, and the cleaving blade (Bladedancer). */
 export type VanType = 'spear' | 'blade';
 
 export const SOURCES = {
@@ -120,20 +121,28 @@ export const PRESTIGE = { voluntaryWave: 12, fallGain: 0 } as const;
 
 /** TB-277: past lateFrom (0 = off) orc HP grows by lateRate per wave instead of rate (sweep knob; BALANCE P-277). */
 export const HP_RAMP = { from: 15, rate: 1.2, lateFrom: 65, lateRate: 1.1 } as const;
+/** A grunt's base HP at wave w: 10 × 1.17^(w−1) up to HP_RAMP.from, then × HP_RAMP.rate per wave, then × lateRate past lateFrom.
+ *  Pinned by tests at waves 1, 10, 25, 50 (BALANCE.md). */
 export const waveHP = (w: number): number => {
   const late = HP_RAMP.lateFrom > 0 ? Math.max(0, w - HP_RAMP.lateFrom) : 0;
   return 10 * Math.pow(1.17, Math.min(w, HP_RAMP.from) - 1) * Math.pow(HP_RAMP.rate, Math.max(0, w - HP_RAMP.from) - late) * Math.pow(HP_RAMP.lateRate, late);
 };
+/** Starlight per grunt kill at wave w: 2 × 1.13^(w−1). Also scales vanguard and boss-wave payouts. */
 export const waveLoot = (w: number): number => 2 * Math.pow(1.13, w - 1);
+/** Seconds between grunt spawns at wave w: 2 × 0.93^(w−1), floored at 0.3. Other kinds scale it by their `every`. */
 export const waveInterval = (w: number): number => Math.max(0.3, 2.0 * Math.pow(0.93, w - 1));
+/** Orc walk-speed multiplier at wave w: 1 + 0.008 w. */
 export const waveSpeedMult = (w: number): number => 1 + 0.008 * w;
 
 export const COST_WAVE = { from: 10, rate: 1.1 } as const;
 /** Multiplier on every node price, by the wave at purchase (P-001). */
 export const costWave = (w: number): number => Math.pow(COST_WAVE.rate, Math.max(0, w - COST_WAVE.from));
 
+/** A skill node's starlight price at `rank` (ranks already bought): base × growth^rank, rounded; a base of 0 is free. */
 export const nodeCost = (base: number, growth: number, rank: number): number =>
   base === 0 ? 0 : Math.round(base * Math.pow(growth, rank));
 
+/** A vanguard's starlight cost by wave. Used only by the `sim/spearman.ts` balance study. */
 export const vanCost = (type: VanType, wave: number): number => VANGUARD[type].cost * waveLoot(wave);
+/** A vanguard's base HP at wave w (its type's hp × `waveHP`), before the Shield nodes. */
 export const vanBaseHp = (type: VanType, wave: number): number => VANGUARD[type].hp * waveHP(wave);

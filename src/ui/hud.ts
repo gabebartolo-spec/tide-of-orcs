@@ -19,12 +19,13 @@ export function odometerLayout(text: string): { mask: string; digits: number[] }
   return { mask, digits };
 }
 
-/** A number whose digits roll like a mechanical counter. Each digit is a 0–9 strip that slides to its place on the spring. */
 let stampT = 0; // pending stamp fade timer, shared so a new clear cancels the old one
+/** A number whose digits roll like a mechanical counter. Each digit is a 0–9 strip that slides to its place on the spring. */
 export class Odometer {
   private mask = '';
   private strips: HTMLElement[] = [];
   constructor(private el: HTMLElement, private format: (n: number) => string) {}
+  /** Show `v`: rebuilds the cells when the formatted layout changes, then rolls each digit strip to its digit. */
   set(v: number): void {
     const text = this.format(v), { mask, digits } = odometerLayout(text);
     this.el.setAttribute('aria-label', text);
@@ -49,6 +50,7 @@ export class Odometer {
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
+/** The run HUD: the starlight counter, the wall bar and the wave-cleared stamp. */
 export class Hud {
   private star: Odometer;
   private lastStar: number | null = null;

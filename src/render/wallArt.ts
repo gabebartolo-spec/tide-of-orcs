@@ -1,7 +1,9 @@
+/** The wall's art placed for the current view, and its orc-side face line. */
 import { SIM_MISC, WALL_LINE } from '../data/balance';
 import { TREELINE, WALL_ART, WALL_VIEW } from '../data/presentation';
 import { depthY } from './depth';
 
+/** One wall art entry (WALL_ART). */
 export type WallArt = (typeof WALL_ART)[number];
 /** A wall art placed for the current view: the same image, moved along the wall's line. */
 export type PlacedWall = { key: WallArt['key']; x: number; y: number; w: number; h: number; foot: number; breaches: readonly number[]; chunks: WallArt['chunks'] };

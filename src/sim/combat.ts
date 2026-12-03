@@ -1,3 +1,5 @@
+/** Combat: targeting, shots, lobs and impacts, enchantments, damage, kills and their drops (loot, materials), companions'
+ *  volleys and fireballs. Pure sim; called from `step.ts`, `vanguard.ts`, `shaman.ts` and `src/game.ts` (castFireball). */
 import { wallX } from './wallLine';
 import { MAT_DROP, MAT_IDS } from '../data/camp';
 import { ARROWS, FIELD, LOB, PLAYER, SIM_MISC } from '../data/balance';
@@ -13,6 +15,7 @@ import { lootMods } from './gear';
 import { MYTHIC_FX, SET_FX } from '../data/lootTables';
 import { PATH_FX } from '../data/paths';
 
+/** The live orc closest to (x, y) that passes `filter`, or null when none does. Dead orcs are skipped. */
 export function nearestOrc(s: SimState, x: number, y: number, filter?: (o: Orc) => boolean): Orc | null {
   let best: Orc | null = null, bd = Infinity;
   s.orcs.forEach((o) => {
@@ -26,6 +29,8 @@ export function nearestOrc(s: SimState, x: number, y: number, filter?: (o: Orc) 
 /** Enchantment bits a shot carries (TB-111): each owned type rolls its own chance per shot. */
 /** VENOM (TB-193a) is set only by the Fang's venom arrow, never rolled, and is not in ALL. */
 export const FX = { FIRE: 1, FROST: 2, SHOCK: 4, BOUNCE: 8, MOON: 16, ALL: 31, VENOM: 32 } as const;
+/** Rolls this shot's enchantments: each owned type (fire, frost, shock, rebound, moon) adds its FX bit with its per-shot
+ *  chance from Stats. Draws from `s.rng` once per owned type. */
 export function rollFx(s: SimState): number {
   const st = s.stats, r = (p: number): boolean => p > 0 && s.rng.next() < p;
   return (r(st.fireP) ? FX.FIRE : 0) | (r(st.frostP) ? FX.FROST : 0) | (r(st.shockP) ? FX.SHOCK : 0) | (r(st.rebP) ? FX.BOUNCE : 0) | (r(st.moonP) ? FX.MOON : 0);
@@ -116,6 +121,8 @@ export function addZone(s: SimState, kind: Zone['kind'], x: number, y: number, r
   z.kind = kind; z.x = x; z.y = y; z.r = r; z.life = life; z.used = false;
 }
 
+/** Deals amt × `takenMult` to orc o, flashes it, and kills it (`kill`, credited to `by`) when HP reaches 0. A no-op on a
+ *  dead orc. */
 export function damage(s: SimState, ev: EventBus, o: Orc, amt: number, by: KillSrc = 'other'): void {
   if (o.dead) return;
   o.hp -= amt * takenMult(s, o); o.hitT = SIM_MISC.hitFlash;
@@ -125,6 +132,8 @@ export function damage(s: SimState, ev: EventBus, o: Orc, amt: number, by: KillS
 /** Poison (TB-193a): a fresh dose resets the clock and keeps the stronger dose. */
 export function poisonOrc(o: Orc, dps: number): void { o.poisonDps = Math.max(dps, o.poison > 0 ? o.poisonDps : 0); o.poison = PATH_FX.venomSecs; }
 
+/** Fires a straight projectile of `kind` from (x, y) at angle `ang` (radians) and `speed`, with damage, pierce, an optional
+ *  homing target and the rolled fx/crit. Silently dropped when the shot pool (600) is full. */
 export function shoot(s: SimState, kind: ProjectileKind, x: number, y: number, ang: number, speed: number, dmg: number, pierce: number, target: Orc | null, fx = 0, crit = 0, critX = 1): void {
   const p = s.shots.alloc(); if (!p) return;
   p.kind = kind; p.x = x; p.y = y; p.vx = Math.cos(ang) * speed; p.vy = Math.sin(ang) * speed;
@@ -264,4 +273,5 @@ export function volley(s: SimState, sx: number, sy: number, tx: number, ty: numb
 /** Thunderclap and roots can't be topped up while they hold (TB-126): a fresh one lands only once the orc has broken free.
  *  Before this, shots faster than the stun, or treant stamps faster than the root, froze the pile at the cap and nothing new spawned. */
 export function stunOrc(o: Orc, secs: number): void { if (o.stun <= 0) o.stun = secs; }
+/** Roots o for secs, unless it is already rooted (a running root is not extended). */
 export function rootOrc(o: Orc, secs: number): void { if (o.root <= 0) o.root = secs; }

@@ -1,3 +1,5 @@
+/** Boss waves (TB-081, TB-148): readiness, summoning, the scripted challenge and its payout, including Heartwood (the only
+ *  Heartwood source, P-142). Used by `step.ts`, `src/game.ts` and the UI's boss button through GameController. */
 import { BOSS_WAVE, bossCount, bossFor, bossWaveAt, bossScript, TIERS, bossHw, tierHw, tierLoot } from '../data/bosses';
 import { HW_FX } from '../data/heartwood';
 import { hwRank } from './heartwood';
@@ -9,6 +11,7 @@ import { spawnOrc, spawnRow } from './step';
 /** Boss waves unlocked so far this run and not yet summoned (one per BOSS_WAVE.every waves reached). */
 export const bossesReady = (s: SimState): number => bossCount(s.run.wave) - s.run.bossDone;
 
+/** A boss wave can start: the run stands, none is running, and at least one is unlocked and unspent. */
 export const canSummonBoss = (s: SimState): boolean => !s.run.fallen && !s.run.boss && bossesReady(s) > 0;
 
 /** Start a boss wave: a 60 s challenge of scripted mini-waves. Regular marching pauses until it ends. */

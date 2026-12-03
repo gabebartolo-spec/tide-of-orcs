@@ -2,13 +2,19 @@
  *  A finger or pen is tracked from contact to release. When the owner lifts the aim clears, even if another
  *  contact is still down (it does not take over; a fresh press can own the aim). */
 export type ContactType = 'touch' | 'pen';
+/** A tracked contact: pointer id, type and last client position. */
 export interface Contact { id: number; type: ContactType; x: number; y: number }
+/** A release's result: whether the released pointer owned the aim. `promoted` is always null, since the aim never passes to
+ *  another contact. */
 export interface Release { wasOwner: boolean; promoted: Contact | null }
 
+/** Tracks touch and pen contacts and which one owns the aim. */
 export class AimTracker {
   private contacts = new Map<number, Contact>();
   private ownerId: number | null = null;
+  /** The pointer id that owns the aim, or null. */
   get owner(): number | null { return this.ownerId; }
+  /** How many contacts are down. */
   get count(): number { return this.contacts.size; }
 
   /** A pointer touched down. Returns true when it now owns the aim. */

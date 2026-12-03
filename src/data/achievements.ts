@@ -16,6 +16,7 @@ export const COSMETICS = {
   camp_bell: 'Camp bell', camp_sapling: 'Grove sapling',
   banner_serpent: 'Serpent banner', banner_fox: 'Fox banner', banner_magpie: 'Magpie banner',
 } as const;
+/** Every cosmetic id (a key of COSMETICS). */
 export type CosmeticId = keyof typeof COSMETICS;
 
 /** Cosmetics the player wears, one per slot (TB-250). Cloak dyes, bow woods, arrow trails and the rune ring have art; the rest show "arrives with the art pass". */
@@ -28,7 +29,9 @@ export const CLOAK_DYES = { cloak_ember: 'ember', cloak_frost: 'frost', cloak_du
 export const BOW_WOODS = { bow_moonsilver: 'moonsilver', bow_thornwood: 'thornwood', bow_heartwood: 'heartwood' } as const;
 /** Each arrow trail's look behind the lobbed arrow (TB-250): drawn in vector by render/field.ts, sizes in presentation.ts COSMETIC_VFX. */
 export const TRAILS = { trail_ember: 'ember', trail_star: 'star', trail_leaf: 'leaf' } as const;
+/** An arrow trail's look name ('ember', 'star', 'leaf'). */
 export type TrailStyle = (typeof TRAILS)[keyof typeof TRAILS];
+/** The slot each wearable cosmetic goes in. Cosmetics absent here (wall, camp, banner and trophy decor) are not worn by the elf. */
 export const COSMETIC_SLOT: Partial<Record<CosmeticId, CosmeticSlot>> = {
   ...Object.fromEntries(Object.keys(CLOAK_DYES).map((k) => [k, 'cloak'])),
   ...Object.fromEntries(Object.keys(BOW_WOODS).map((k) => [k, 'bow'])),
@@ -36,6 +39,7 @@ export const COSMETIC_SLOT: Partial<Record<CosmeticId, CosmeticSlot>> = {
   ring_rune: 'ring',
 };
 
+/** One achievement: stable id, shown name, group, the rule text shown to the player, and its reward. */
 export interface AchDef {
   id: string; name: string; group: AchGroup; rule: string;
   /** Exactly one reward: a title the player can wear on the HUD tag, or a cosmetic. */

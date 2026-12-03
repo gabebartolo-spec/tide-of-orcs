@@ -3,8 +3,11 @@
  *  scale, bakes the cheap stand-ins, caps the draw rate at 60 on a 120 Hz screen and steps the scale down on sustained load. */
 import { QUALITY } from '../data/presentation';
 
+/** The device class the render quality is set for. */
 export type Tier = 'phone' | 'desktop';
+/** The player's quality setting: auto follows the tier and the governor; high and low fix it. */
 export type QualityPref = 'auto' | 'high' | 'low';
+/** What the tier is picked from: a coarse (touch) primary pointer, device memory in GB and CPU cores. */
 export interface Probe { coarse: boolean; memGb: number; cores: number }
 
 /** Phone tier on a touch screen, or on a weak device whatever the pointer (<= QUALITY.weakMemGb GB or <= QUALITY.weakCores cores). */
@@ -32,6 +35,7 @@ export class Governor {
   /** Seconds the governor has judged, when it last stepped up, and how long a calm stretch must now last (doubles after a step up that was undone at once). */
   private clock = 0; private lastUp = -Infinity; private upAfter: number = QUALITY.governor.upAfter;
   constructor(private ladder: readonly number[], start: number) { this.rung = Math.max(0, ladder.indexOf(start)); }
+  /** The backing-scale cap at the current rung. */
   get scale(): number { return this.ladder[this.rung]!; }
   /** One frame: `ms` since the previous draw, `workMs` the time the draw call itself took. Slow is judged on the draw-to-draw interval
    *  (never at the floor, where the interval is the cap itself); fast on the draw's own cost, because a paced draw can never arrive sooner
@@ -58,6 +62,7 @@ export class Governor {
   }
 }
 
+/** The settings the renderers read now (see `quality.q`). */
 export interface Quality {
   tier: Tier;
   /** Field backing scale cap right now. */
@@ -70,30 +75,37 @@ export interface Quality {
   parts: number;
 }
 
+/** This device's probe; 8 GB and 8 cores where the browser does not say. */
 const probeNow = (): Probe => {
   const nav = navigator as Navigator & { deviceMemory?: number };
   return { coarse: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, memGb: nav.deviceMemory ?? 8, cores: nav.hardwareConcurrency ?? 8 };
 };
 const PREF_KEY = 'tide.quality';
+/** The saved quality setting: 'high' or 'low', else 'auto' (also when storage throws). */
 export function storedPref(): QualityPref {
   try { const v = localStorage.getItem(PREF_KEY); return v === 'high' || v === 'low' ? v : 'auto'; } catch { return 'auto'; }
 }
 
+/** The live quality state behind `quality`: tier, the player's setting and, on a phone left on auto, the governor. */
 class State {
   tier: Tier = 'desktop';
   pref: QualityPref = 'auto';
   gov: Governor | null = null;
   /** Bumped whenever scale or tier changes, so renderers know to resize. */
   rev = 0;
+  /** Pick the tier and setting; a governor runs only for the phone tier on auto. Bumps `rev`. */
   init(probe: Probe = probeNow(), pref: QualityPref = storedPref()): void {
     this.tier = pickTier(probe); this.pref = pref;
     this.gov = this.tier === 'phone' && pref === 'auto' ? new Governor(QUALITY.ladder, QUALITY.phoneStart) : null;
     this.rev++;
   }
+  /** Save the player's setting (best effort) and re-init with it. */
   setPref(p: QualityPref): void {
     try { localStorage.setItem(PREF_KEY, p); } catch { /* storage blocked: lasts this page only */ }
     this.init(probeNow(), p);
   }
+  /** The settings now: desktop always uses the desktop scale and draws every frame; a phone takes its scale from the setting
+   *  (high, low) or the governor (auto), and draws at the floor gap when low or when the governor is at its floor. */
   get q(): Quality {
     const phone = this.tier === 'phone', Q = QUALITY;
     const scale = !phone ? Q.desktopScale : this.pref === 'high' ? Q.phoneHigh : this.pref === 'low' ? Q.minScale : this.gov!.scale;

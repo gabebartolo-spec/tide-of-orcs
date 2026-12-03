@@ -16,6 +16,7 @@ export const NARROW_QUERY = '(max-width: 860px) and (orientation: portrait)';
 export function fitFloor(fitMode: string | undefined, isPhone: boolean, isNarrow = false): number {
   return fitMode === 'scroll' || (fitMode === 'narrow' && isNarrow) ? 1 : isPhone ? PHONE_MIN : 0;
 }
+/** Keep each pane fitted: refits on resize, on content or visibility changes, and when the phone or narrow media queries flip. */
 export function fitPages(panes: HTMLElement[]): void {
   const phone = matchMedia('(pointer: coarse) and (max-height: 540px)');
   const narrow = matchMedia(NARROW_QUERY);

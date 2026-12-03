@@ -30,6 +30,7 @@ if (only.some((l) => !jobs.some((j) => j.label === l))) throw new Error(`--only 
 if (only.length) jobs.splice(0, jobs.length, ...jobs.filter((j) => only.includes(j.label)));
 const runs = jobs.flatMap((j) => seeds.map((seed) => ({ ...j, seed })));
 
+/** Run one job and seed through sim/run.ts, keep its report as <label>-s<seed>.md and parse its CSV row; rejects on a non-zero exit. */
 function runOne(r: (typeof runs)[number]): Promise<Row> {
   return new Promise((res, rej) => {
     const p = spawn('npx', ['tsx', 'sim/run.ts', ...r.flags, '--seed', String(r.seed), '--quiet'], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -47,6 +48,7 @@ if (args.includes('--list')) { console.log(JSON.stringify(jobs.map((j) => j.labe
 mkdirSync(out, { recursive: true });
 const rows: Row[] = []; let next = 0;
 const cols: (keyof Row)[] = ['label', 'seed', 'best', 'mean20', 'w30', 'w50', 'w70', 'boss', 'hw', 'hwLeft', 'tiers'];
+/** Take jobs off the shared queue until it is empty, rewriting runs.csv after each. */
 async function worker(): Promise<void> {
   while (next < runs.length) {
     const r = runs[next++]!, row = await runOne(r); rows.push(row);

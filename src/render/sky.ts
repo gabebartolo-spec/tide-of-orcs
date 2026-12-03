@@ -1,3 +1,4 @@
+/** The painted sky and its dusk tone (TB-232, TB-261). */
 import { DEPTH, SKY } from '../data/presentation';
 import { FIELD } from '../data/balance';
 import { depthY, hazeAt, meadowTop, worldY } from './depth';

@@ -44,6 +44,7 @@ export class PathPicker {
   /** Re-renders when the chosen path or the fallen state changed. Called ~6 Hz. */
   update(): void { const s = this.state(); if (`${s.run.path}|${s.run.fallen}` !== this.sig) this.render(); }
 
+  /** Rebuild the path cards for the current path and fallen state; their sigils draw on the next frame. */
   render(): void {
     const s = this.state(), cur = s.run.path ?? null, open = s.run.fallen; this.sig = `${cur}|${open}`;
     this.root.innerHTML = `<div class="pathcards">${PATH_IDS.map((id) => `<button class="pathcard${cur === id ? ' on' : ''}" data-path="${id}" aria-pressed="${cur === id}" ${open ? '' : 'disabled'}>

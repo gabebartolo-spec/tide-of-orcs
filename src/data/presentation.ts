@@ -1,3 +1,5 @@
+/** Render-only presentation data: sky, juice, HUD, VFX timings and sizes, decor and flipbook art tables. Read by render/ and
+ *  ui/; the sim never reads it. */
 import { BUILDINGS } from './camp';
 /** Presentation timings (TB-061, ART-STYLE §M4 presentation). Render-only; the sim never reads these. */
 export const SKY = {
@@ -218,6 +220,7 @@ export const WALL_DECOR_ART = {
   wall_lanterns: { w: 91, h: 200, foot: [43.1, 199.5], top: [40.2, 1.8], unit: 168.32 },
   wall_skulls: { w: 115, h: 200, foot: [56.9, 198.7], top: [55.5, 12.4], unit: 225.09 },
 } as const satisfies Readonly<Record<string, WallDecorRect>>;
+/** A wall decor key (WALL_DECOR_ART). */
 export type WallDecorId = keyof typeof WALL_DECOR_ART;
 
 
@@ -395,6 +398,7 @@ export const CAMP_DECOR_ART = {
   camp_standing_stone: { x: 259.5, y: 146.5, w: 42.5, h: 46.0, foot: 192 },
   camp_wolf_statue: { x: 206.5, y: 88.2, w: 32.5, h: 46.8, foot: 133 },
 } as const satisfies Readonly<Record<string, CampDecorRect>>;
+/** A camp decor key (CAMP_DECOR_ART). */
 export type CampDecorId = keyof typeof CAMP_DECOR_ART;
 
 export const CAMP_LIFE = {
@@ -514,6 +518,7 @@ export const FLIPBOOK = {
   walldust: { src: 'vfx/walldust.webp', n: 21, px: 128, fps: 15, ax: 0.5, ay: 0.5, lit: true },
   slam: { src: 'vfx/slam.webp', n: 9, px: 192, fps: 15, ax: 0.5, ay: 0.5, lit: true },
 } as const;
+/** A flipbook animation key (FLIPBOOK). */
 export type FlipbookKey = keyof typeof FLIPBOOK;
 /** Drawn frame width per event, in world px: × strike radius (impact, ring radius 46 of 96 px drawn at 1.15 r), × orc radius, or flat; wall dust sits wallDustDx in front of the wall line (orc side) so the wall does not hide it. */
 export const FLIPBOOK_SIZE = { impactPerR: 2.4, lightningPerR: 7, shatterPerR: 2.4, deathPerR: 4, wallDust: 40, wallDustDx: 16, slamPerR: 3.2 } as const;

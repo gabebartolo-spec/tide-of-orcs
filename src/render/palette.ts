@@ -67,6 +67,7 @@ export const SKY_TONE = {
   gold: { top: '#9fb3c4', low: '#e8cfa4', haze: '#ecd3a2', cloud: '#f7e3bf', shade: '#cdb7a2' },
   dusk: { top: '#56628a', low: '#d39c86', haze: '#dcae8c', cloud: '#eebfa4', shade: '#7f7896' },
 } as const;
+/** One set of sky colours (the keys of SKY_TONE.day), as `#rrggbb` strings. */
 export type SkyTone = { -readonly [K in keyof typeof SKY_TONE.day]: string };
 
 /** Two `#rrggbb` tokens mixed `t` (0 = a, 1 = b), as `#rrggbb`. */

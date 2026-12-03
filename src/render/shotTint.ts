@@ -1,3 +1,4 @@
+/** A lob's draw colour from the enchantments it rolled (TB-282). */
 import { FX } from '../sim/combat';
 import { Stats } from '../sim/stats';
 import { P } from './palette';

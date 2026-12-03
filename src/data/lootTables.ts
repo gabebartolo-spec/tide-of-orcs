@@ -19,8 +19,10 @@ export const SATCHEL = { base: 40, deep: 80, maxArrowAffixes: 2 } as const;
 export const SPOILS_FX = { hunterCrit: 0.05, scavenger: 1.5, trophyEvery: 10, sharpFind: 0.1, resonance: 1, echo: 1.25 } as const;
 /** Affix ranges grow by gain × (1 + perIlvl × item level). gain is the TB-108 power lever. */
 export const AFFIX = { gain: 0.75, perIlvl: 0.03 };
+/** Affix value scale at item level ilvl: AFFIX.gain × (1 + AFFIX.perIlvl × ilvl). */
 export const affixScale = (ilvl: number): number => AFFIX.gain * (1 + AFFIX.perIlvl * ilvl);
 
+/** Arrow-typed affix families; an item holds at most two arrow affixes, of one type. */
 export type ArrowType = 'fire' | 'storm' | 'moon';
 /** `stat`: the gear stat the affix feeds; `op`: mul (+x as a fraction) or add. */
 export interface AffixDef { id: string; stat: string; op: 'mul' | 'add'; min: number; max: number; arrow?: ArrowType }
@@ -45,6 +47,7 @@ export const AFFIX_NEEDS: Readonly<Record<string, Feature>> = {
   thorns: 'spikes', banner: 'vanguard', mail: 'vanguard', mending: 'mend', sap: 'regen', elitebane: 'elites',
 };
 
+/** An item base: id (from its name), slot and display name. */
 export interface BaseDef { id: string; slot: Slot; name: string }
 const B = (slot: Slot, ...names: string[]): BaseDef[] => names.map((name) => ({ id: name.toLowerCase().replace(/[^a-z]+/g, '-'), slot, name }));
 export const BASES: readonly BaseDef[] = [
@@ -57,6 +60,7 @@ export const BASES: readonly BaseDef[] = [
   ...B('dagger', 'Bone Knife', 'Flint Dagger', 'Bronze Dirk', 'Silver Stiletto'),
 ];
 
+/** One gear line on a Stats field: a multiplier fraction (`mul`) or a flat amount (`add`). */
 export interface StatLine { stat: string; op: 'mul' | 'add'; value: number }
 /** Set bonuses at 2, 4 and 6 pieces worn. */
 /** `path` (TB-193a): a path set drops only while that path is the run's chosen path. */

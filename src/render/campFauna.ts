@@ -1,16 +1,16 @@
-import { CAMP_ELK_ART, CAMP_ELK_FOOT, CAMP_ELK_R_ART, CAMP_FAUNA, CAMP_SCENE } from '../data/presentation';
-import { img } from './camp';
-import { P } from './palette';
-
 /** Camp background life (TB-188k round 3, docs/plans/elf-encampment.md §1): elk grazing behind the buildings (TB-208: the
  *  model's own graze loop, one sprite-sheet frame per step), and a few birds drifting slowly over the forest. Drawn after the backdrop and before the buildings, so
  *  the buildings always sit in front. Reads only time; never touches sim state. */
+import { CAMP_ELK_ART, CAMP_ELK_FOOT, CAMP_ELK_R_ART, CAMP_FAUNA, CAMP_SCENE } from '../data/presentation';
+import { img } from './camp';
+import { P } from './palette';
 
 type Ctx = CanvasRenderingContext2D;
 const F = CAMP_FAUNA;
 const MAX_DT = 0.1;
 const rnd = (r: readonly [number, number]): number => r[0] + Math.random() * (r[1] - r[0]);
 
+/** The grazing elk and drifting birds behind the camp buildings; `draw` advances them by the time since its last call (at most MAX_DT). */
 export class CampFauna {
   private last = -1;
   private birds = Array.from({ length: F.birds.n }, () => ({

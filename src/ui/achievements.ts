@@ -1,3 +1,4 @@
+/** The Achievements (Deeds) tab: rows by group, the title picker and the cosmetic pickers (TB-249, TB-250). */
 import { ACH, ACHIEVEMENTS, ACH_GROUPS, COSMETICS, COSMETIC_SLOT, CosmeticId, CosmeticSlot } from '../data/achievements';
 import { STR } from '../data/strings';
 import type { GameController } from '../game';
@@ -35,6 +36,7 @@ export class AchievementsPane {
       if (undress && this.game.wearCosmetic(undress, null)) { this.onDress(null, undress); this.render(); }
     };
   }
+  /** Rebuild the tab when the earned list, title or worn cosmetics changed since the last render; otherwise do nothing. */
   render(): void {
     const m = this.game.state.meta.ach, got = new Set(m.earned), sig = `${m.earned.length}|${m.title}|${m.worn.cloak ?? ''}|${m.worn.bow ?? ''}|${m.worn.trail ?? ''}|${m.worn.ring ?? ''}`;
     if (sig === this.sig) return; this.sig = sig;

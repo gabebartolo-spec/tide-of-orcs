@@ -5,7 +5,9 @@
 import { REPORT } from '../data/presentation';
 import { STR } from '../data/strings';
 
+/** The fallen run's tallies: wave reached, kills, run time in seconds, starlight earned. */
 export interface ReportRun { wave: number; kills: number; runTime: number; earned: number }
+/** One report line: label and value. */
 export interface ReportRow { label: string; value: number }
 
 /** The tallies, top to bottom: wave, orcs slain, minutes held, starlight per minute, best wave. */

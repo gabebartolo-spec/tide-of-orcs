@@ -1,3 +1,4 @@
+/** The painted forest edge above the plain: seeded tree rows, the bush skirt and their depth order against the orcs. */
 import { SKY, TREELINE as T } from '../data/presentation';
 import { createRng } from '../sim/rng';
 import { P } from './palette';

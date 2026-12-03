@@ -12,6 +12,8 @@ export class Pool<T extends { live: boolean }> {
     for (let i = capacity - 1; i >= 0; i--) this.free.push(i);
   }
 
+  /** Takes a free slot, marks it live and returns it, or null when the pool is full. The item keeps its old fields; the caller
+   *  resets them. */
   alloc(): T | null {
     const i = this.free.pop();
     if (i === undefined) return null;
@@ -21,6 +23,7 @@ export class Pool<T extends { live: boolean }> {
     return it;
   }
 
+  /** Returns a live item to the free list; a no-op if it is not live. */
   release(it: T): void {
     if (!it.live) return;
     it.live = false;
@@ -28,9 +31,11 @@ export class Pool<T extends { live: boolean }> {
     this.free.push(this.slot.get(it) ?? this.items.indexOf(it));
   }
 
+  /** Calls fn for each live item in slot order. An item released during the walk is skipped if the walk has not reached it. */
   forEach(fn: (it: T) => void): void {
     for (const it of this.items) if (it.live) fn(it);
   }
 
+  /** Releases every live item. */
   clear(): void { for (const it of this.items) if (it.live) this.release(it); }
 }

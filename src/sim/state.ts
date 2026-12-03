@@ -1,3 +1,5 @@
+/** Sim state shapes and factories: orcs, projectiles, zones, companions, vanguard, the saved run and meta, and the whole
+ *  SimState. `createState` builds it, `recompute` re-derives its Stats. Imported across sim/, render/, ui/, save/ and game.ts. */
 import { CampLevels, Mats } from '../data/camp';
 import { OrcKind } from '../data/orcs';
 import { HwLevels } from '../data/heartwood';
@@ -12,6 +14,8 @@ import { EquipPolicy } from './loot';
 import { PathId } from '../data/paths';
 import { AchMeta, AchPending, AchRun, freshAchMeta, freshAchPending, freshAchRun } from './achievements';
 
+/** One pooled orc. Combat fields are reset by `step.ts::spawnOrc`. Units: x/y world units, spd world units per second, timers
+ *  in seconds. */
 export interface Orc {
   live: boolean; kind: OrcKind; x: number; y: number; hp: number; maxhp: number; spd: number; r: number; loot: number; atk: number;
   dead: boolean; burn: number; hitT: number; wob: number; swingT: number;
@@ -19,8 +23,8 @@ export interface Orc {
   walk: number;
   /** Set-bonus timers in seconds (TB-099): bleeding takes more damage, slowed walks slower, pinned/rooted stand still. */
   bleed: number; slow: number; pin: number; root: number;
-  /** Heart of the Kiln (TB-100): seconds this orc has burned, for the ramp. The Last Knife (TB-128): seconds left marked. */
-  /** Seconds left chilled (Frost Arrows) and stunned (Thunderclap). */
+  /** Seconds left chilled (Frost Arrows) and stunned (Thunderclap). Note: a comment here named a Heart of the Kiln burn timer
+   *  and a Last Knife mark timer, but Orc has neither field; Heart of the Kiln reads `burn` (F-019). */
   chill: number; stun: number;
   /** Seconds left poisoned (TB-193a venom) and the poison's damage per second. */
   poison: number; poisonDps: number;
@@ -35,7 +39,9 @@ export interface Orc {
   /** A war drummer's drum beats so far (TB-249 Silence the Drum); reset on spawn. Not saved. */
   beats: number;
 }
+/** Every kind of pooled shot, the elf's and the companions', plus the orc fireball. */
 export type ProjectileKind = 'arrow' | 'knife' | 'bolt' | 'lob' | 'bounce' | 'star' | 'fireball';
+/** One pooled shot. Straight shots use vx/vy and life; lobs, Starfall arrows and fireballs fly from (sx, sy) to (tx, ty). */
 export interface Projectile {
   live: boolean; kind: ProjectileKind; x: number; y: number; vx: number; vy: number; dmg: number; pierce: number; life: number;
   /** Enchantments this shot rolled (combat FX bits), and its crit chance and crit multiplier (TB-111). */
@@ -52,7 +58,9 @@ export interface Projectile {
 }
 /** A patch of ground left by a set bonus (TB-099): Cinderground burns and slows, a Moonwell slows and mends the wall. */
 export interface Zone { live: boolean; kind: 'cinder' | 'moonwell'; x: number; y: number; r: number; life: number; used: boolean }
+/** A wolf companion (also the Foxfire fox): position, target, bite timer. */
 export interface Wolf { x: number; y: number; tx: number; ty: number; biteT: number; /** Ground run, world units (TB-236). */ walk: number }
+/** One pooled melee vanguard (spear or blade). */
 export interface Vanguard {
   /** A line slot that respawns (TB-167); Standing Orders extras do not. */
   line: boolean;
@@ -66,6 +74,7 @@ export interface Vanguard {
   walk: number;
 }
 
+/** The run, saved as-is in `Save.run`; a Replant replaces it with `freshRun` (keeping levels, starlight and path). */
 export interface RunState {
   wave: number; waveT: number; runTime: number; starlight: number; kills: number; levels: Levels;
   /** Starlight earned this run (never spent down); feeds the run summary's starlight per minute. */
@@ -98,9 +107,12 @@ export interface MetaState { heartwood: number; lifetimeKills: number; bestWave:
   camp: CampMeta;
   /** Achievements (v17, TB-249): earned ids, the worn title, lifetime tallies. */
   ach: AchMeta }
+/** Encampment state in meta: building levels and banked materials. */
 export interface CampMeta { levels: CampLevels; mats: Mats }
+/** An empty encampment. */
 export const freshCamp = (): CampMeta => ({ levels: {}, mats: {} });
 
+/** The whole simulation. `run` and `meta` are saved; everything else (pools, companions, rngs, Stats) is rebuilt on load. */
 export interface SimState {
   tick: number; t: number;
   rng: Rng;
@@ -125,20 +137,27 @@ export interface SimState {
   fox: Wolf; fangN: number;
   /** Kills by the strike in flight, for one-strike achievements (TB-249). Not saved. */
   achPend: AchPending;
-  /** Run-only mythic state, not saved (TB-100): starlight toward the next Starfall and its cooldown. */
+  /* A comment here named run-only Starfall state (starlight toward it, a cooldown), but SimState has no such field (F-019). */
 }
 
+/** A new game's run: wave 1, only the root node, barHp -1 (createState fills it to max), everything else zero. */
 export function freshRun(): RunState {
   return { wave: 1, waveT: 0, runTime: 0, starlight: 0, earned: 0, kills: 0, levels: { root: 1 }, barHp: -1, bulwarkUsed: false, fallen: false, bossDone: 0, boss: null, thunder: 0, freeRallyUsed: false,
     foeT: {}, stormT: 0, shotT: [0, 0, 0], knifeT: 0, hawkT: 0, treantT: 0, ballT: 0, tier: 1, path: null, hoardN: 0, hwEarned: 0, ach: freshAchRun() };
 }
+/** A new game's meta: no Heartwood, best wave 1, tier 1, empty loot, camp and achievements. */
 export function freshMeta(): MetaState { return { heartwood: 0, lifetimeKills: 0, bestWave: 1, prestiges: 0, hwLevels: {}, loot: freshLoot(), tier: 1, checkpoint: 1, camp: freshCamp(), ach: freshAchMeta() }; }
 
+/** Pool factories: one blank, not-live entity each. */
 const makeOrc = (): Orc => ({ live: false, kind: 'grunt', x: 0, y: 0, hp: 0, maxhp: 0, spd: 0, r: 0, loot: 0, atk: 0, dead: false, burn: 0, hitT: 0, wob: 0, swingT: 0, walk: 0, champ: false, bleed: 0, slow: 0, pin: 0, root: 0, chill: 0, stun: 0, poison: 0, poisonDps: 0, leapt: false, castT: 0, drum: false, gen: 0, bossId: '', beats: 0 });
 const makeShot = (): Projectile => ({ live: false, kind: 'arrow', x: 0, y: 0, vx: 0, vy: 0, dmg: 0, pierce: 0, life: 0, fx: 0, crit: 0, critX: 1, target: null, tgen: 0, first: false, hit: new Set(), sx: 0, sy: 0, tx: 0, ty: 0, t: 0, h: 0, r: 0, back: false });
 const makeZone = (): Zone => ({ live: false, kind: 'cinder', x: 0, y: 0, r: 0, life: 0, used: false });
 const makeVan = (): Vanguard => ({ live: false, type: 'spear', line: false, x: 0, y: 0, tx: 0, ty: 0, mv: false, face: 1, hp: 0, maxhp: 0, swingT: 0, hitT: 0, walk: 0 });
 
+/** Builds a SimState from a seed and an optional run and meta (fresh by default). Seeds three rng streams (combat seed,
+ *  loot seed × 31 + 7, materials seed × 17 + 3), derives Stats with gear, allocates the pools and places companions at their
+ *  start posts. A run with barHp < 0 starts at full wall. Takes the run and meta objects by reference. The shot pool size (600)
+ *  and the wolf, hawk and fox start posts are literals here, not data (F-023). */
 export function createState(seed = 1, run: RunState = freshRun(), meta: MetaState = freshMeta()): SimState {
   const s: SimState = {
     tick: 0, t: 0, rng: createRng(seed), lootRng: createRng(seed * 31 + 7), matRng: createRng(seed * 17 + 3), lootPolicy: 'player', run, meta, stats: applyGear(deriveStats(run.levels, meta.hwLevels, meta.camp.levels, run.path ?? null), meta.loot),
