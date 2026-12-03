@@ -1,6 +1,6 @@
 # Devlog 20 — Safer saves
 
-*Build: `html5-dev` from `main` (3f2fc8a), 3 Dec 2026 (itch run 47067289758). Covers: everything since devlog 19 (6e15782). Posted: (link after posting)*
+*Build: `html5-dev` from `main` (3f2fc8a), 3 Dec 2026 (itch run 47067289758). Covers: everything since devlog 19 (6e15782). Posted: https://veniceissinking.itch.io/elves-vs-orcs/devlog/1827647*
 
 A small patch: this one is about keeping your progress safe, plus one visual fix.
 
