@@ -1,7 +1,7 @@
 /** Characterization tests (intake:testing-features): the save lifecycle through `GameController` and `src/save/storage.ts`
- *  (export, import, wipe, failed loads) against the in-memory localStorage double. Findings: F-026 (a partial nested object
- *  stops boot and import), F-035 (writes stay blocked after a failed load, with nothing to read the block), F-036 (wipe keeps
- *  the telemetry keys). */
+ *  (export, import, wipe, failed loads) against the in-memory localStorage double. Fixed findings pinned here (TB-286): F-026
+ *  (a partial nested object no longer stops boot or import), F-035 (writes stay blocked after a failed load until a wipe or
+ *  import; the banner is covered in e2e), F-036 (wipe clears the telemetry keys). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GameController } from '../../src/game';
 import { SAVE_BACKUP_KEY, SAVE_KEY, clearSave, saveLoadFailed, writeSave } from '../../src/save/storage';
@@ -89,7 +89,7 @@ describe('F-026 a partial nested object in a save', () => {
 });
 
 describe('F-035 a failed load blocks writes', () => {
-  it('F-035 current: after an unreadable save, the game starts fresh, ticks, and every save() returns false and writes nothing', () => {
+  it('F-035: after an unreadable save, the game starts fresh, ticks, and every save() returns false and writes nothing', () => {
     storage.data.set(SAVE_KEY, '{broken');
     const g = freshController(SEEDS.first);
     expect(saveLoadFailed()).toBe(true); expect(g.state.run.wave).toBe(1);
@@ -99,7 +99,7 @@ describe('F-035 a failed load blocks writes', () => {
     expect(g.save()).toBe(false); expect(g.save()).toBe(false);
     expect(storage.data.get(SAVE_KEY)).toBe('{broken');
   });
-  it('F-035 current: wipe clears the block, so the next save is written', () => {
+  it('F-035: wipe clears the block, so the next save is written', () => {
     storage.data.set(SAVE_KEY, '{broken');
     const g = freshController(SEEDS.first); g.wipe();
     expect(saveLoadFailed()).toBe(false); expect(g.save()).toBe(true);
@@ -116,16 +116,11 @@ describe('F-036 wipe and telemetry', () => {
     for (const k of [TELEMETRY_KEY, LOOT_LOG_KEY, LOOT_START_KEY]) expect(storage.data.has(k)).toBe(true);
     return g;
   }
-  it('F-036 current: wipe removes the save but keeps the run records, the loot log and the loot start time', () => {
-    const g = playedController(), kept = [TELEMETRY_KEY, LOOT_LOG_KEY, LOOT_START_KEY].map((k) => storage.data.get(k));
-    g.wipe();
-    expect(storage.data.has(SAVE_KEY)).toBe(false);
-    expect([TELEMETRY_KEY, LOOT_LOG_KEY, LOOT_START_KEY].map((k) => storage.data.get(k))).toEqual(kept);
-    g.state.meta.loot.items.push(item('new-1')); g.equipItem('new-1');
-    expect(readLoot().map((r) => r.kind)).toEqual(['equip', 'equip']);
+  it('F-036: wipe removes the save and all three telemetry keys (director, 3 Dec)', () => {
+    const g = playedController(); g.wipe();
+    for (const k of [SAVE_KEY, TELEMETRY_KEY, LOOT_LOG_KEY, LOOT_START_KEY]) expect(storage.data.has(k)).toBe(false);
   });
-  // intended (the GameController.wipe comment): "a fresh game never logs the old one's drops"
-  it.fails('F-036 intended: after a wipe, the loot log holds only the fresh game\'s records', () => {
+  it('F-036: after a wipe, the loot log holds only the fresh game\'s records', () => {
     const g = playedController(); g.wipe();
     g.state.meta.loot.items.push(item('new-1')); g.equipItem('new-1');
     expect(readLoot()).toHaveLength(1);

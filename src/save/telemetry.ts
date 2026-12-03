@@ -30,7 +30,7 @@ export function runRecord(s: SimState, heartwoodGained: number, now = new Date()
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 /** The page's localStorage, or null when it is missing or access throws (tests, sandboxed frames). */
-const store = (): Store | null => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+const store = (): Storage | null => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
 /** All stored run records, oldest first. Returns [] when storage is missing, the key is empty, or the JSON is bad or not an array.
  *  Entries are not shape-checked. */
@@ -87,6 +87,12 @@ export function appendLoot(recs: LootRecord[], st: Store | null = store()): void
   if (!recs.length) return;
   const all = [...readLoot(st), ...recs].slice(-LOOT_LOG_CAP);
   try { st?.setItem(LOOT_LOG_KEY, JSON.stringify(all)); } catch { /* storage full: drop it */ }
+}
+
+/** Removes the run records, the loot log and the loot start time, so a wiped game's export holds only the new game
+ *  (F-036, director 3 Dec). A storage that refuses is ignored. */
+export function clearTelemetry(st: Pick<Storage, 'removeItem'> | null = store()): void {
+  for (const k of [TELEMETRY_KEY, LOOT_LOG_KEY, LOOT_START_KEY]) try { st?.removeItem(k); } catch { /* ignore */ }
 }
 
 /** The export file's contents. */

@@ -7,6 +7,7 @@ import { BRANCH_COLOR, BRANCH_LABEL, NODE } from '../data/skillTree';
 import { STR } from '../data/strings';
 import type { Cue } from '../data/audio';
 import { GameController } from '../game';
+import { saveLoadFailed } from '../save/storage';
 import { quality, storedPref, type QualityPref } from '../render/quality';
 import { TreeRenderer } from '../render/tree';
 import { stepNode, tabOrder } from '../render/treeNav';
@@ -138,6 +139,7 @@ export class Panel {
   /** Called ~6 Hz. */
   update(): void {
     const s = this.game.state;
+    const blocked = saveLoadFailed(); $('save-block').hidden = !blocked; document.body.classList.toggle('save-blocked', blocked);
     this.hud.starlight(s.run.starlight); this.hud.wall(s.run.barHp, s.stats.barMax, STR.barricadeHud(fmt(Math.max(0, s.run.barHp)), fmt(s.stats.barMax))); $('hud-van').hidden = !s.stats.muster; if (s.stats.muster) $('hud-van').textContent = STR.vanguardHud(s.vans.count, s.stats.vanCap); $('st-wave').textContent = String(s.run.wave); $('hud-tide').hidden = s.run.tier <= 1; if (s.run.tier > 1) $('hud-tide').textContent = STR.tideName(s.run.tier); $('st-kills').textContent = fmt(s.meta.lifetimeKills); $('st-heart').textContent = STR.heartAvail(hwSpendable(s));
     if (!$('pane-satchel').hidden) this.satchel.update();
     for (const b of $('hw-tree').querySelectorAll<HTMLButtonElement>('button[data-hw]')) b.disabled = !canBuyHw(s, b.dataset.hw as HwId);
@@ -296,6 +298,13 @@ export class Panel {
       navigator.clipboard?.writeText(blob).then(() => this.toast(STR.exported), () => {});
     };
     $('btn-import').onclick = () => this.importSave();
+    // F-035 (director, 3 Dec): while saving is blocked after a failed load, a banner pinned under the HUD offers the Settings save actions
+    $('save-block-t').textContent = STR.saveBlocked;
+    $('sb-export').textContent = STR.exportBtn; $('sb-import').textContent = STR.importBtn; $('sb-wipe').textContent = STR.saveBlockWipe;
+    const toSettings = (): void => { this.onCue('click'); this.setMode('settings'); this.setTab('settings'); };
+    $('sb-export').onclick = () => { toSettings(); $('btn-export').click(); };
+    $('sb-import').onclick = () => { toSettings(); $<HTMLTextAreaElement>('set-blob').focus(); };   // import needs a pasted save string
+    $('sb-wipe').onclick = () => { toSettings(); this.wipe(); };   // arms the Settings wipe; a second press confirms it
     // the run log download is a playtest aid: dev builds only, never in the launch build (director 26 Nov, TB-275)
     if (!import.meta.env.DEV) { $('btn-telemetry').parentElement?.remove(); $('set-tel-k').remove(); return; }
     $('set-tel-k').textContent = STR.setTel; $('btn-telemetry').textContent = STR.telBtn;
@@ -341,8 +350,10 @@ export class Panel {
     this.toast(STR.imported);
   }
 
-  /** Open the fallen overlay: its title (fell or pulled back), the run's loot line and the battle report, whose rows roll in on timers. */
-  private showFallen(chosen = false): void {
+  /** Open the fallen overlay: its title (fell or pulled back), the run's loot line and the battle report, whose rows roll in on timers.
+   *  The live event says whether the player pulled back; at boot and after an import the saved wall decides: a wall that fell
+   *  is at 0, a pulled-back one still stands (F-043, director 3 Dec). */
+  private showFallen(chosen = this.game.state.run.barHp > 0): void {
     $('fallen-title').textContent = chosen ? STR.pulledTitle : STR.fallenTitle;
     const r = this.game.state.run;
     // Items by rarity, rarest first, then the best drop in its rarity colour (TB-103)

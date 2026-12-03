@@ -65,19 +65,8 @@ test.describe('journey 3: ending a run', () => {
     await expect(g.fallen).toBeVisible();
   });
 
-  // F-043: after a reload the pulled-back run shows the fall title (current)
-  test('F-043 a pulled-back run shows the fall title after a reload (current)', async ({ page }) => {
-    const g = new GamePage(page);
-    await g.seed(standingAt(FLOW.pullBackWave));
-    await g.open();
-    await g.pullBack.click();
-    await expect(g.fallenTitle).toHaveText(STR.pulledTitle);
-    await g.reload();
-    await expect(g.fallen).toBeVisible();
-    await expect(g.fallenTitle).toHaveText(STR.fallenTitle);
-  });
-  // F-043: after an export and import the pulled-back run shows the fall title (current)
-  test('F-043 a pulled-back run shows the fall title after it is exported and imported (current)', async ({ page }) => {
+  // F-043: after an export and import the pulled-back run keeps its title (read from the saved wall HP)
+  test('F-043 a pulled-back run keeps the pulled-back title after it is exported and imported', async ({ page }) => {
     const g = new GamePage(page);
     await g.seed(standingAt(FLOW.pullBackWave));
     await g.open();
@@ -89,10 +78,10 @@ test.describe('journey 3: ending a run', () => {
     await expect.poll(() => g.toastsSeen()).toContain(STR.imported);
     // a fallen import opens the Grove page; the overlay under it has been re-titled
     expect(await g.mode()).toBe('camp');
-    await expect(g.fallenTitle).toHaveText(STR.fallenTitle);
+    await expect(g.fallenTitle).toHaveText(STR.pulledTitle);
   });
-  // F-043: a pulled-back run keeps its title after a reload (intended)
-  test.fail('F-043 a pulled-back run keeps the pulled-back title after a reload (intended)', async ({ page }) => {
+  // F-043: a pulled-back run keeps its title after a reload (director, 3 Dec: read the saved wall HP)
+  test('F-043 a pulled-back run keeps the pulled-back title after a reload', async ({ page }) => {
     const g = new GamePage(page);
     await g.seed(standingAt(FLOW.pullBackWave));
     await g.open();

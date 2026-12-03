@@ -20,7 +20,7 @@ import { ownedAffixes } from './sim/lootRoll';
 import { Rarity, freshLoot } from './data/loot';
 import { Save, CURRENT_VERSION, sanitizeSettings } from './save/schema';
 import { clearLoadFailed, clearSave, markLoadFailed, exportSave, importSave, readSave, saveLoadFailed, writeSave } from './save/storage';
-import { LootKind, LootRecord, appendLoot, appendTelemetry, lootRecord, lootStart, readLoot, readTelemetry, runRecord, telemetryJson } from './save/telemetry';
+import { LootKind, LootRecord, appendLoot, appendTelemetry, clearTelemetry, lootRecord, lootStart, readLoot, readTelemetry, runRecord, telemetryJson } from './save/telemetry';
 import { applyGear, setTiers } from './sim/gear';
 import { Stats, deriveStats } from './sim/stats';
 import { SimEvent } from './sim/events';
@@ -184,8 +184,9 @@ export class GameController {
     }
     this.reset(); this.announce(swept);
   }
-  /** Wipe drops the buffered loot telemetry too, so a fresh game never logs the old one's drops (TB-199). */
-  wipe(): void { clearSave(); this.lootLog = []; this.state = createState(clockSeed()); this.reset(); }
+  /** Wipe clears the save and all stored telemetry (run records, loot log, loot start) and drops the buffered loot records,
+   *  so a fresh game never logs the old one's runs or drops (TB-199, F-036). */
+  wipe(): void { clearSave(); clearTelemetry(); this.lootLog = []; this.state = createState(clockSeed()); this.reset(); }
   /** The old game's queued events and aim go with it; field and audio hear gameReset (TB-216b). */
   private reset(): void { this.events.drain(); this.aim = this.latch = null; this.events.push({ t: 'gameReset' }); }
 }

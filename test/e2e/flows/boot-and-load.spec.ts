@@ -56,14 +56,13 @@ test.describe('journey 1: boot and load', () => {
     await expect(page.locator('#set-num')).toHaveValue('sci');
   });
 
-  // Negative variant (load-failed save state). F-035: a failed load starts a fresh game whose changes are never stored (current)
-  test('F-035 an unreadable save boots a fresh game whose setting change is lost on reload, with no notice (current)', async ({ page }) => {
+  // Negative variant (load-failed save state): a failed load starts a fresh game whose changes are never stored
+  test('F-035 an unreadable save boots a fresh game whose setting change is lost on reload', async ({ page }) => {
     const g = new GamePage(page);
     await g.seed(UNREADABLE_SAVE);
     await g.open();
     await expect(g.wave).toHaveText('1');
     await expect(g.settingsButton).toHaveText(STR.tabSettings);
-    await expect(page.getByText(SAVE_WORDS).filter({ visible: true })).toHaveCount(0);
     expect(await g.backup()).toBe(UNREADABLE_SAVE);
     await g.openSettings();
     await page.locator('#set-num').selectOption('sci');
@@ -72,12 +71,25 @@ test.describe('journey 1: boot and load', () => {
     await g.openSettings();
     await expect(page.locator('#set-num')).toHaveValue('short');
   });
-  // F-035: after a failed load the screen says saves are blocked (intended)
-  test.fail('F-035 an unreadable save boots with a visible notice that the game is not being saved (intended)', async ({ page }) => {
+  // F-035: after a failed load the screen says saves are blocked (director, 3 Dec: banner with Export, Import, Wipe)
+  test('F-035 an unreadable save boots with a visible notice that the game is not being saved', async ({ page }) => {
     const g = new GamePage(page);
     await g.seed(UNREADABLE_SAVE);
     await g.open();
     await expect(page.getByText(SAVE_WORDS).filter({ visible: true }).first()).toBeVisible();
+  });
+  // F-035: the banner's Wipe arms the Settings wipe; once confirmed, saving works and the banner is gone
+  test('F-035 the save-blocked banner offers Export, Import and Wipe, and leaves once a wipe unblocks saving', async ({ page }) => {
+    const g = new GamePage(page);
+    await g.seed(UNREADABLE_SAVE);
+    await g.open();
+    const banner = page.locator('#save-block');
+    await expect(banner).toBeVisible();
+    await expect(banner.getByRole('button')).toHaveText([STR.exportBtn, STR.importBtn, STR.saveBlockWipe]);
+    await banner.getByRole('button', { name: STR.saveBlockWipe }).click();
+    expect(await g.mode()).toBe('settings');
+    await banner.getByRole('button', { name: STR.saveBlockWipe }).click();
+    await expect(banner).toBeHidden();
   });
 
   // F-026: the same save boots a playable game, fresh or repaired (intended)
