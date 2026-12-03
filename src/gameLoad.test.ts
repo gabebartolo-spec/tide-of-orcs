@@ -23,7 +23,7 @@ describe('GameController load and reset (TB-216b)', () => {
     expect(h.state.run.bossDone).toBe(1);
   });
   it('a save that migrates but has the wrong shape is backed up and blocks writes instead of crashing boot', () => {
-    for (const bad of ['{"version":15,"run":{"levels":null},"meta":{}}', '{"version":14,"run":{},"meta":{"camp":null}}']) {
+    for (const bad of ['{"version":15,"run":{"levels":null},"meta":{}}', '{"version":14,"run":{},"meta":{"hwLevels":null}}']) {
       mem.clear(); clearLoadFailed(); mem.set(SAVE_KEY, bad);
       const g = new GameController(1);
       expect(g.state.run.wave).toBe(1);

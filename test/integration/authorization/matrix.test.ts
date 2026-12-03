@@ -320,7 +320,7 @@ describe('object-level rows: ids the game state does not hold (fallen run, saved
     ['OP-009 unknown node id', (g) => g.buy('no_such_node' as NodeId), 'throws'],
     ['OP-009 node of a path the run has not chosen', (g) => g.buy('coil'), false],
     ['OP-009 node whose parent has no rank', (g) => g.buy('draw'), false],
-    ['OP-011 unknown Heartwood id', (g) => g.buyHw('hw_no_such' as HwId), 'throws'],
+    ['OP-011 unknown Heartwood id', (g) => g.buyHw('hw_no_such' as HwId), false],
     ['OP-011 Heartwood node with an unmet requirement', (g) => g.buyHw('hw_heirloom'), false],
     ['OP-012 building without its material', (g) => g.upgradeBuilding('forge'), false],
     ['OP-013 item uid not in the satchel', (g) => g.equipItem(UID.missing), false],
@@ -394,12 +394,8 @@ describe('field-level rows: run.tier, run.path and settings through their own op
     const g = cell(storage, 'fallen', 'saved'); g.replant(0);
     expect(g.state.run.tier).toBe(1); expect(stored()!.run.tier).toBe(1);
   });
-  it('OP-027-fallen tier not a number-F-045-current: the clamp passes NaN into run.tier, saved as null', () => {
-    const g = cell(storage, 'fallen', 'saved'); g.replant(Number.NaN);
-    expect(g.state.run.tier).toBeNaN(); expect(stored()!.run.tier).toBeNull();
-  });
   // F-045 intended: whatever tier is passed, the run's tier is a whole number from 1 to meta.tier
-  it.fails('OP-027-fallen tier not a number-F-045-intended', () => {
+  it('OP-027-fallen tier not a number-F-045', () => {
     const g = cell(storage, 'fallen', 'saved'); g.replant(Number.NaN);
     expect(Number.isInteger(g.state.run.tier) && g.state.run.tier >= 1 && g.state.run.tier <= g.state.meta.tier).toBe(true);
   });
@@ -486,7 +482,7 @@ describe('transition rows (docs/domain/user-model.md, Transitions)', () => {
     expect(saveLoadFailed()).toBe(true); expect(storage.data.get(SAVE_BACKUP_KEY)).toBe(UNREADABLE_SAVE); expect(g.state.run.wave).toBe(1);
   });
   it('boot of a save that migrates but fails to load -> load-failed, and later saves are refused', () => {
-    const bad = { ...baseSave(), meta: { ...baseSave().meta, loot: null } };
+    const bad = { ...baseSave(), meta: { ...baseSave().meta, hwLevels: null } };   // a top-level field the load does not fill (F-027 territory)
     storage.setItem(SAVE_KEY, JSON.stringify(bad)); const raw = storage.data.get(SAVE_KEY); const g = freshController(SEED.main);
     expect(saveLoadFailed()).toBe(true); expect(storage.data.get(SAVE_BACKUP_KEY)).toBe(raw);
     expect(g.save()).toBe(false); expect(storage.data.get(SAVE_KEY)).toBe(raw);

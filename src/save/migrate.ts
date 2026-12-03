@@ -87,7 +87,7 @@ export const migrations: Record<number, (s: AnySave) => AnySave> = {
 /** Upgrades a parsed save of any older version to the current schema by running each step in order. Steps copy rather than
  *  mutate the objects they change. Throws `Error('not a save')` when raw is not an object with a numeric `version`, `no migration
  *  from vN` when a step is missing (for example v0), and `save vN is newer than this build` for a future version. It checks only
- *  the version: a save with the right version and the wrong shape passes through and fails later in `GameController` loading. */
+ *  the version: a save with the right version and the wrong shape passes through and fails later in `GameController` loading (missing nested keys are filled there, F-026). */
 export function migrate(raw: unknown): Save {
   if (!raw || typeof raw !== 'object' || typeof (raw as AnySave).version !== 'number') throw new Error('not a save');
   let s = raw as AnySave;

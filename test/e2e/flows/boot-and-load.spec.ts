@@ -80,19 +80,8 @@ test.describe('journey 1: boot and load', () => {
     await expect(page.getByText(SAVE_WORDS).filter({ visible: true }).first()).toBeVisible();
   });
 
-  // F-026: a stored save with a partial nested object throws during boot, so the panel never mounts (current)
-  test('F-026 a stored save missing meta.ach.earned stops the page at boot with a TypeError (current)', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(`${e.name}: ${e.message}`));
-    const g = new GamePage(page);
-    await g.seed(partialNested());
-    await page.goto('./');
-    await expect.poll(() => errors.length).toBeGreaterThan(0);
-    expect(errors[0]).toMatch(/^TypeError/);
-    await expect(page.locator('#btn-settings')).toHaveText('');
-  });
   // F-026: the same save boots a playable game, fresh or repaired (intended)
-  test.fail('F-026 a stored save missing meta.ach.earned still boots to a working field (intended)', async ({ page }) => {
+  test('F-026 a stored save missing meta.ach.earned still boots to a working field', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const g = new GamePage(page);

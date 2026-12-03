@@ -43,15 +43,8 @@ describe('A10:2025 import when storage refuses the write', () => {
   };
   const other = (): string => { const s = baseSave(); s.run.starlight = 5; return encodeSave(s); };
 
-  // F-048: the import returns normally, the game switches to the imported save and storage keeps the old one (current)
-  it('F-048 import returns normally and swaps the game while storage keeps the old save (current)', () => {
-    const { g, before } = setup();
-    expect(() => g.importSave(other())).not.toThrow();
-    expect(g.state.run.starlight).toBe(5);
-    expect(storage.data.get(SAVE_KEY)).toBe(before);
-  });
   // F-048: the caller can tell the imported save was not stored (intended)
-  it.fails('F-048 a refused write is reported to the caller, or the import leaves the game and storage in step (intended)', () => {
+  it('F-048 a refused write is reported to the caller, or the import leaves the game and storage in step', () => {
     const { g, before } = setup();
     let threw = false;
     try { g.importSave(other()); } catch { threw = true; }
@@ -85,18 +78,8 @@ describe('A10:2025 a Heartwood or building id outside its table', () => {
     g.state.run.fallen = true; g.state.meta.heartwood = 1e6;
     return g;
   };
-  // F-052: buyHw and upgradeBuilding throw a TypeError for an id outside their tables, before changing anything (current)
-  it('F-052 buyHw and upgradeBuilding throw a TypeError for an id outside their tables, changing nothing (current)', () => {
-    const g = fallenRich();
-    for (const id of IDS) {
-      expect(() => g.buyHw(id as HwId), id).toThrow(TypeError);
-      expect(() => g.upgradeBuilding(id as BuildingId), id).toThrow(TypeError);
-    }
-    expect(g.state.meta.hwLevels).toEqual({});
-    expect(g.state.meta.camp.levels).toEqual({});
-  });
   // F-052: an unknown id is refused like any other refused intent (intended)
-  it.fails('F-052 buyHw and upgradeBuilding refuse an id outside their tables without throwing (intended)', () => {
+  it('F-052 buyHw and upgradeBuilding refuse an id outside their tables without throwing', () => {
     const g = fallenRich();
     for (const id of IDS) {
       expect(g.buyHw(id as HwId), id).toBe(false);

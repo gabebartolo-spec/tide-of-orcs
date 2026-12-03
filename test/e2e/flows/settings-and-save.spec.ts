@@ -96,23 +96,8 @@ test.describe('journey 5: settings and the save', () => {
     expect((await g.stored())!.run.wave).toBe(FLOW.savedWave);
   });
 
-  // F-048, UI half: when the browser does not store the imported save, the toast still reads "Save imported" (current)
-  test('F-048 an import the browser does not store still toasts "Save imported", and a reload brings the old run back (current)', async ({ page }) => {
-    const g = new GamePage(page);
-    await g.seed(standingAt(FLOW.savedWave));
-    await g.open();
-    await g.refuseSaveWritesAfterLoad();
-    await g.reload();
-    await g.openSettings();
-    await g.importString(encode(standingAt(FLOW.pullBackWave)));
-    await expect.poll(() => g.toastsSeen()).toContain(STR.imported);
-    await expect(g.wave).toHaveText(String(FLOW.pullBackWave));
-    expect((await g.stored())!.run.wave).toBe(FLOW.savedWave);
-    await g.reload();
-    await expect(g.wave).toHaveText(String(FLOW.savedWave));
-  });
   // F-048: an import that was not stored is reported as not stored (intended)
-  test.fail('F-048 an import the browser does not store is not reported as imported (intended)', async ({ page }) => {
+  test('F-048 an import the browser does not store is not reported as imported', async ({ page }) => {
     const g = new GamePage(page);
     await g.seed(standingAt(FLOW.savedWave));
     await g.open();

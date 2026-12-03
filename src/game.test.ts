@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { GameController } from './game';
 import { readTelemetry } from './save/telemetry';
 
+// an import is kept only once it is stored (F-048), so these tests need a store
+const mem = new Map<string, string>();
+(globalThis as { localStorage?: unknown }).localStorage ??= {
+  getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); }, removeItem: (k: string) => { mem.delete(k); },
+};
+
 describe('GameController (TB-199)', () => {
   it('replant on a standing early run does nothing and logs no telemetry', () => {
     const g = new GameController(1), before = readTelemetry().length;

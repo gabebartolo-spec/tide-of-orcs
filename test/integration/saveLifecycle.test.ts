@@ -74,27 +74,14 @@ describe('storage writes', () => {
 });
 
 describe('F-026 a partial nested object in a save', () => {
-  it('F-026 current: a stored save whose meta.ach lacks earned makes the constructor throw, with no load-failed block', () => {
-    const raw = JSON.stringify(partialAchSave()); storage.data.set(SAVE_KEY, raw);
-    expect(() => freshController(SEEDS.first)).toThrow(TypeError);
-    expect(saveLoadFailed()).toBe(false);
-    expect(storage.data.get(SAVE_KEY)).toBe(raw);
-    expect(() => freshController(SEEDS.second)).toThrow(TypeError);
-  });
   // intended (src/save/migrate.ts comment, ARCHITECTURE §Save): a save with the wrong shape is backed up, writes blocked, game boots
-  it.fails('F-026 intended: the controller boots from that save (fresh or repaired) and its game ticks', () => {
+  it('F-026: the controller boots from that save (fresh or repaired) and its game ticks', () => {
     storage.data.set(SAVE_KEY, JSON.stringify(partialAchSave()));
     const g = freshController(SEEDS.first);
     expect(() => g.tick(1 / 30)).not.toThrow();
   });
-  it('F-026 current: importing that save writes it, then throws, so the next boot throws too', () => {
-    const g = freshController(SEEDS.first), str = encode(partialAchSave());
-    expect(() => g.importSave(str)).toThrow(TypeError);
-    expect((JSON.parse(storage.data.get(SAVE_KEY)!) as { meta: { ach: Record<string, unknown> } }).meta.ach.earned).toBeUndefined();
-    expect(() => new GameController(SEEDS.second)).toThrow(TypeError);
-  });
   // intended (F-026 recommendation, ARCHITECTURE §Save): an import that fails to load never replaces the stored save
-  it.fails('F-026 intended: after importing that save fails, the game still boots', () => {
+  it('F-026: after importing that save fails, the game still boots', () => {
     const g = freshController(SEEDS.first); g.save();
     try { g.importSave(encode(partialAchSave())); } catch { /* the panel shows STR.importBad */ }
     expect(() => freshController(SEEDS.second)).not.toThrow();
