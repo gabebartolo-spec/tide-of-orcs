@@ -105,6 +105,7 @@ export const STR = {
   numShort: 'Short (1.25M)', numSci: 'Scientific (1.25e6)',
   setTel: 'Playtest data', telBtn: 'Download run log', telNone: 'No finished runs yet', telSaved: (n: number) => `Saved ${n} run${n === 1 ? '' : 's'}`,
   setSave: 'Save transfer', exportBtn: 'Export', importBtn: 'Import',
+  saveBlocked: "Your saved game couldn't be loaded, so this game isn't being saved. Export, import or wipe to save again.", saveBlockWipe: 'Wipe',
   exported: 'Save copied', importConfirm: 'Import replaces this grove. Press again', imported: 'Save imported', importBad: 'That save could not be read',
 
   starlightCost: (n: string) => `${n} starlight`,

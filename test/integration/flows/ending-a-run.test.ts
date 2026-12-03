@@ -71,8 +71,8 @@ describe('journey 3: ending a run', () => {
     expect(fellEvents(g.events.drain())).toEqual([]);
   });
 
-  // F-043: the pulled-back choice lives only on the live event; the stored run has no field for it (current)
-  it('F-043 current: the stored run of a pulled-back game has no pulled-back flag, and reloading it pushes no barricadeFell', () => {
+  // F-043: the stored run keeps no pulled-back flag; the title reads the saved wall HP instead (director, 3 Dec)
+  it('F-043: the stored run of a pulled-back game has no pulled-back flag, and reloading it pushes no barricadeFell', () => {
     const g = boot(storage, standingAt(FLOW.pullBackWave), SEEDS.second);
     g.pullBack(); g.save();
     const run = stored(storage)!.run as unknown as Record<string, unknown>;

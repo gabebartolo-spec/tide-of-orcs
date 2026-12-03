@@ -107,13 +107,7 @@ flowchart LR
 - **Exit.** Nothing leaves the machine at runtime. Export puts a base64 save string on the clipboard. In dev builds a run-log JSON can be downloaded ([analytics-events.md](operations/analytics-events.md)). Shipped builds still write the run and loot logs (F-044).
 - **Personal data.** None. There is no identity, no account and no user id; the logs hold game values only ([analytics-events.md](operations/analytics-events.md#identity-properties-and-screenpage-logging)).
 
-Open findings on this flow:
-- F-026: a save with a partial nested object loads, then throws outside the load guard, so the game no longer boots.
-- F-027: load checks no saved value against its data table.
-- F-035: after a failed load nothing tells the player that saves are blocked.
-- F-036: wipe leaves the old game's run telemetry, loot log and loot start time.
-- F-043: a pulled-back run shows the "wall fell" title after a reload or import.
-- F-048: import reports success and swaps the game when storage refused to write the imported save.
+Open findings on this flow: none. F-026, F-027, F-035, F-036, F-043 and F-048 were fixed in TB-286.
 
 ## 4. Security architecture
 

@@ -1144,3 +1144,11 @@ html body:not([data-mode="camp"]) .odo { color: #3d2a1c; }
 html body:not([data-mode="camp"]) header :is(#btn-settings, #btn-pullback) {
   border-image: url("./look/btn_slate.svg") 0 24 fill / 0 1.25rem stretch; color: #eef2f2; text-shadow: 0 0.0625rem 0 #26313a; filter: drop-shadow(0 0.125rem 0.125rem rgb(30 30 30 / .3)); }
 html body:not([data-mode="camp"]) header #btn-pullback { border-image-source: url("./look/btn_red.svg"); color: #fff3e4; text-shadow: 0 0.0625rem 0 #3a2418; }
+
+/* F-035: saving is blocked after a failed load; the banner stays until a wipe or import unblocks it */
+.saveblock { position: fixed; z-index: 5; left: 50%; top: calc(var(--hud-clear, 0px) + 0.5rem); transform: translateX(-50%); width: min(40rem, calc(100vw - 2rem)); box-sizing: border-box; padding: 0.625rem 0.75rem; border: 0.0625rem solid var(--rose); border-radius: 0.5rem; background: color-mix(in srgb, var(--rose) 16%, var(--ink)); }
+.saveblock[hidden] { display: none; }
+.saveblock p { margin: 0 0 0.5rem; line-height: 1.4; color: var(--text); }
+.saveblock .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.saveblock .ghost { color: var(--text); min-height: 2.75rem; padding-inline: 1.25rem; }
+body.save-blocked .toast { top: calc(var(--hud-clear, 0px) + 7.5rem); }   /* toasts drop below the banner */

@@ -261,7 +261,7 @@ Implemented in `src/saveTriggers.ts::bindSaveTriggers`, `src/main.ts` and `src/s
 
 ### Load, migration and failed-load backup
 A stored save is migrated to the current schema and loaded at boot.
-A save that fails to parse, migrate or load is kept under a backup key, the game starts fresh, and writes stay blocked until a wipe or import (F-035). The schema and migrations are in [data-model.md](../architecture/data-model.md).
+A save that fails to parse, migrate or load is kept under a backup key, the game starts fresh, and writes stay blocked until a wipe or import; a banner under the HUD says so and offers Export, Import and Wipe (F-035, fixed in TB-286). The schema and migrations are in [data-model.md](../architecture/data-model.md).
 Implemented in `src/game.ts::loadState`, `src/save/migrate.ts::migrate` and `src/save/storage.ts::readSave`.
 
 ### Export and import
